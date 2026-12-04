@@ -186,6 +186,7 @@ export function mapOutreachContact(row: Row): OutreachContact {
     response_date: optional<string>(row.response_date),
     notes: optional<string>(row.notes),
     source_id: optional<string>(row.source_id),
+    opted_out_at: optional<string>(row.opted_out_at),
     created_at: row.created_at as string,
   }
 }

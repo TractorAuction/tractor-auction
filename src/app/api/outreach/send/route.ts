@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server"
 import { Resend } from "resend"
 
 import { requireAdmin } from "@/lib/auth/require-admin"
+import { findUnfilledPlaceholder } from "@/lib/outreach/campaign-templates"
+import { renderOutreachEmail } from "@/lib/outreach/email-render"
+import { normalizeEmail, optOutUrl } from "@/lib/outreach/opt-out"
 import { createAdminClient } from "@/lib/supabase/admin"
 
 /**
@@ -53,7 +56,56 @@ export async function POST(request: NextRequest) {
     )
   }
 
+  // A template sent before its [First Name] / [Company Name] was filled in.
+  const placeholder = findUnfilledPlaceholder(body.subject, body.body)
+  if (placeholder) {
+    return NextResponse.json(
+      { data: null, error: `Replace ${placeholder} in the email before sending.` },
+      { status: 400 }
+    )
+  }
+
+  // Built before anything else so a missing secret stops the send rather than
+  // letting an email go out without its opt-out link.
+  let rendered: { text: string; html: string }
+  let unsubscribeUrl: string
+  try {
+    unsubscribeUrl = optOutUrl(body.to)
+    rendered = renderOutreachEmail(body.body, unsubscribeUrl)
+  } catch (error) {
+    return NextResponse.json(
+      { data: null, error: error instanceof Error ? error.message : "Opt-out link unavailable" },
+      { status: 503 }
+    )
+  }
+
   const supabase = createAdminClient()
+
+  // Opted out by address, so it covers every company at a shared inbox. Fails
+  // closed: if the check can't run, nothing is sent.
+  const { data: optOut, error: optOutError } = await supabase
+    .from("outreach_opt_outs")
+    .select("opted_out_at")
+    .eq("email", normalizeEmail(body.to))
+    .maybeSingle()
+
+  if (optOutError) {
+    console.error("[api/outreach/send] opt-out check", optOutError.message)
+    return NextResponse.json(
+      {
+        data: null,
+        error:
+          "Couldn't check the opt-out list, so nothing was sent. Has migration 0011_outreach_opt_outs.sql been run?",
+      },
+      { status: 500 }
+    )
+  }
+  if (optOut) {
+    return NextResponse.json(
+      { data: null, error: `${body.to} opted out of outreach email. Not sent.` },
+      { status: 409 }
+    )
+  }
 
   // Validated so they can be dropped into a PostgREST filter safely.
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -88,15 +140,25 @@ export async function POST(request: NextRequest) {
 
   const resend = new Resend(apiKey)
 
+  // OUTREACH_FROM_NAME shows a person ("Troy Dunn") instead of a bare address.
+  const fromName = process.env.OUTREACH_FROM_NAME?.trim()
+  const sender = fromName && !from.includes("<") ? `${fromName} <${from}>` : from
+
   const { data, error } = await resend.emails.send({
-    from,
+    from: sender,
     to: body.to,
     // tractorauction.com has no mailbox (no MX records), so a reply to the
     // From address bounces. OUTREACH_REPLY_TO points replies at an inbox
     // someone actually reads until the domain has one.
     replyTo: process.env.OUTREACH_REPLY_TO || undefined,
     subject: body.subject,
-    text: body.body,
+    text: rendered.text,
+    html: rendered.html,
+    // The mail client's own unsubscribe button (RFC 8058 one-click).
+    headers: {
+      "List-Unsubscribe": `<${unsubscribeUrl}>`,
+      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    },
   })
 
   if (error) {

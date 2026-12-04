@@ -55,6 +55,8 @@ ANTHROPIC_API_KEY=                # AI email drafting
 RESEND_API_KEY=                   # sending
 OUTREACH_FROM_EMAIL=partnerships@tractorauction.com
 OUTREACH_REPLY_TO=                # inbox replies go to; required until the domain has MX records
+OUTREACH_FROM_NAME=Troy Dunn      # sender name shown in the inbox
+OUTREACH_POSTAL_ADDRESS=          # business mailing address for the email footer (CAN-SPAM)
 
 # Ingestion — any long random string; `openssl rand -hex 32`
 CRON_SECRET=
@@ -62,7 +64,7 @@ GSA_AUCTIONS_API_KEY=              # free, instant: https://api.data.gov/signup/
 
 # Alerts (Day 9)
 ALERTS_FROM_EMAIL=alerts@tractorauction.com
-ALERTS_UNSUBSCRIBE_SECRET=        # any long random string; `openssl rand -hex 32`
+ALERTS_UNSUBSCRIBE_SECRET=        # any long random string; `openssl rand -hex 32`. Also signs outreach opt-out links
 ```
 
 Missing or placeholder Supabase values fail with an actionable message rather

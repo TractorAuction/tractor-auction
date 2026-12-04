@@ -26,14 +26,32 @@ whose follow-up date has arrived). **Export CSV** downloads the whole list.
 
 ## 3. Sending an email
 
-1. In the company's **Email** column, click **Compose**, then pick the stage (First contact, Follow-up, and so on).
-2. Click **Draft**. The AI writes an email for that company's tier, in about 5 seconds.
+1. In the company's **Email** column, click **Compose**.
+2. Choose where the email comes from:
+   - **Founding partner campaign**: Troy's approved emails, sent as written.
+     Pick the step: Day 1 Revised 1, Day 4 FOMO 2, Day 8 FOMO 1, Day 14
+     Revised 4, Day 21 FOMO 3. Revised 2, 3 and 5 are under "Other approved
+     drafts". The first name and company name are filled in for you. If the
+     contact has no usable first name, `[First Name]` stays in and the email
+     can't be sent until you replace it.
+     FOMO 1 and FOMO 2 say the company isn't listed on the site. Check first;
+     if they are listed, skip to the next step.
+   - **AI draft**: pick the stage (First contact, Follow-up, Feed / API
+     request, and so on) and click **Write draft**. Use this for the later
+     stages, once a company has replied.
 3. **Read it.** Edit the subject or body directly if anything is off. What is in the
    box is exactly what gets sent.
 4. Click **Send**.
 
-After a successful send, the status changes to **Contacted** by itself, the
-outreach date is recorded, and a follow-up date is set 7 days out.
+After a successful send, the status changes to **Contacted** by itself and the
+outreach date is recorded. The follow-up date is set to the next step in the
+campaign (3, 4, 6 or 7 days out), or 7 days for AI drafts.
+
+Every email goes out with the TractorAuction.com logo at the top and an
+**opt-out link** at the bottom. When someone opts out, their row shows an
+**Opted out** badge and any further email to that address is refused, for
+every company that shares it. Stop the campaign for a company as soon as they
+reply.
 
 Safety check: if the same email address was already contacted in the last 30 days
 (for example Ritchie Bros. and IronPlanet share one contact), the send is blocked

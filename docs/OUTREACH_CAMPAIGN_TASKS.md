@@ -1,0 +1,111 @@
+# Outreach Campaign: Task List
+
+Source: "TractorAuction Outreach for Rony.docx" (campaign handoff from the client).
+Each task below is checked against what the outreach agent does today
+(`src/lib/outreach/*`, `src/app/api/outreach/*`, `src/app/admin/outreach/*`).
+
+## What the client wants (summary)
+
+- **Offer:** FREE LEADS FOREVER for the first 25 Founding Auction Partners, plus 3 months of free Featured Listings. The 12-month offer in Legacy 1 no longer applies.
+- **Positioning line:** "Think of us as the Google of Tractor Auctions!"
+- **Sender:** Troy Dunn, Founder, writing in the first person ("I").
+- **Send order (5 touches):**
+
+  | Day | Email | Condition |
+  |---|---|---|
+  | 1 | Revised 1: FREE LEADS FOREVER for [Company Name]? | none |
+  | 4 | FOMO 2: Why isn't [Company Name] listed? | only if the company has no listings on the site |
+  | 8 | FOMO 1: How many tractor buyers are you missing? | only if the company has no listings on the site |
+  | 14 | Revised 4: Personal invitation | none |
+  | 21 | FOMO 3: Will you be one of the 25? | none |
+
+- **Rules:** stop the sequence after a reply or opt-out. Check names, listing status and remaining spots before each send. Only state spots remaining from a live count. Leave growth rankings, buyer volume and daily-loss claims out of the copy.
+- **Subject tests:** "The Google of Tractor Auctions" vs "25 auction companies. FREE LEADS FOREVER." Change one subject at a time.
+- **Logo:** https://www.tractorauction.com/logo-white.png
+- Revised 2, 3 and 5 are also approved drafts but are not in the send order. Legacy 1 to 5 are kept for reference only.
+
+---
+
+## ⚠️ Blocking: conflicts to resolve with the client first
+
+The current AI system prompt (`src/lib/outreach/generate-email.ts`) bans much of the new copy. These points need a decision before any build work:
+
+- [ ] **First person vs. "we".** The prompt requires "we" and the sign-off "The TractorAuction.com Partnership Team". The new copy uses "I" and signs off as Troy Dunn.
+- [ ] **Allowed claims.** The prompt bans "qualified buyers", superlatives, results promises and any commercial term besides free listing. The new copy uses "qualified buyers" (Revised 1), "world's leading" (Revised 1, FOMO 3), "FREE LEADS FOREVER", "Zero commissions" and "Featured Listings".
+- [ ] **"AI-powered search engine".** Search runs on Meilisearch keyword search with filters, not AI. Ask the client to approve the wording or soften it, for example "smart search".
+- [ ] **"Could be discovering your competitors' auctions instead" (FOMO 1/2).** The client's own note says to avoid loss claims that aren't backed up. Ask whether this line can stay.
+- [ ] **AI drafting vs. fixed templates.** Should the new emails go out word for word (with merge fields), or should Haiku still rewrite each one? **Recommendation:** use fixed templates for this campaign and keep the AI drafter for the older stages (API request, integration follow-up).
+- [ ] **"Forever" and featured terms.** Get written terms for FREE LEADS FOREVER and the 3 free Featured months (start date, which listings qualify) so the platform can honour them.
+- [ ] **Sender mailbox.** The From name should be Troy Dunn. Confirm the address (for example `troy@tractorauction.com`) and that replies reach a real inbox. The domain still has no MX records (see OUTREACH_GUIDE.md §5).
+
+---
+
+## 1. Email templates
+
+- [x] Add the 5 sequence emails (Revised 1, FOMO 2, FOMO 1, Revised 4, FOMO 3) as fixed templates with merge fields `[First Name]` and `[Company Name]`.
+- [x] Add Revised 2, 3 and 5 as optional manual templates.
+- [ ] Store the Legacy 1 to 5 drafts read-only in docs, or leave them out of the app.
+- [x] Merge fields: work out the first name from `contact_name`. Pick a fallback greeting when it's missing (ask the client: "Hi there" or block the send).
+- [x] Block sending while any `[...]` placeholder is still in the subject or body.
+- [x] Sign-off block: "Troy Dunn, Founder | TractorAuction.com".
+- [x] Send multipart HTML + text (today it's `text` only) so the logo appears in the header. Keep the HTML light so the email doesn't land in spam.
+- [x] Add an opt-out line and link to every email (needed for CAN-SPAM). Postal address goes in via `OUTREACH_POSTAL_ADDRESS`. **Still need the address from the client.**
+
+## 2. Sequence engine
+
+- [ ] Add schema for each contact's place in the sequence: `sequence_step`, `sequence_started_at`, `next_send_at`, `sequence_stopped_reason`. This needs a new migration (0011).
+- [ ] Add an `outreach_emails` log table: contact_id, template_id, subject, subject_variant, resend_id, sent_at. Today only `outreach_date` is stored, so there's no history.
+- [ ] Schedule steps for Days 1, 4, 8, 14 and 21, replacing the fixed +7-day follow-up in `send/route.ts`.
+- [ ] Skip rule: if the company already has listings on the site, skip FOMO 2 and FOMO 1 and go to the next step.
+- [ ] Decide between a manual and an automatic flow. **Recommendation:** an admin "Due today" queue with one-click review and send, so Troy still checks each email. A cron job that sends automatically is the alternative.
+- [ ] Keep the existing guard against sending to the same shared inbox within 30 days. Make sure it works with the sequence, so one email names every company at that inbox.
+
+## 3. Stop conditions
+
+- [ ] Stop the sequence when the status moves to responded, declined or any later stage (manual today).
+- [x] Opt-out endpoint, `/api/outreach/unsubscribe`, with a signed token, copying the pattern in `api/alerts/unsubscribe`. It sets a new `opted_out` status or flag and stops the sequence.
+- [ ] Optional: detect replies automatically with a Resend inbound webhook. This needs the MX/inbox decision.
+- [ ] Stop on hard bounces and spam complaints with a Resend webhook. Mark the contact and stop.
+
+## 4. Pre-send checks
+
+- [ ] **Listing status check:** count active listings linked to the company (`source_id` → listings). Show "Listed / Not listed" in the composer, and block FOMO 1/2 when the company is listed.
+- [ ] **Name check:** show the parsed first name and company name in the preview for confirmation.
+- [ ] **Founding spots check:** show the live remaining count in the outreach header.
+
+## 5. Founding partner tracking (product side)
+
+- [ ] Add an `is_founding_partner` flag and `founding_partner_since` to `auction_sources`/partners, plus an admin toggle.
+- [ ] Spots remaining = 25 − the number of founding partners. Show it in admin, and add it as an optional merge field only if the client wants live counts in the copy.
+- [ ] Optionally cap the count at 25 in the DB or a server action.
+- [ ] **3 months of free Featured:** when a source becomes a founding partner, create a `sponsored_placements` row (`featured_source` or `featured_listing`) with `end_date` 3 months out. Make sure expired placements stop showing.
+- [ ] Update the partner landing page (`src/app/partner/page.tsx`) to the founding-partner offer and the "Google of Tractor Auctions" line, if the client approves.
+
+## 6. Subject line A/B test
+
+- [ ] Store the subject variant on each sent email (`outreach_emails.subject_variant`).
+- [ ] Assign variants per contact, either alternating or set by hand in the composer.
+- [ ] Report reply rate by variant in admin. Without open tracking, reply rate is the only usable measure. Ask whether the client wants Resend open tracking turned on.
+
+## 7. Admin UI
+
+- [ ] Composer: pick a template (sequence step) or the AI stage. Show the merged preview, editable as today.
+- [ ] Outreach table: new columns for sequence step, next send date, listed or not, and opted out.
+- [ ] "Due today" filter or queue for sequence sends.
+- [ ] Batch page (`/admin/outreach/batch`): support template-based batches.
+
+## 8. Docs and handover
+
+- [ ] Rewrite `docs/OUTREACH_GUIDE.md` for the founding-partner sequence: send order, stop rules, subject testing, opt-outs.
+- [ ] Update `OUTREACH_SOURCES.md` and the system prompt header comment so they don't contradict the new copy rules.
+- [ ] Before the first live send, send a test of every template to Troy and Rony and check rendering in Gmail and Outlook.
+
+---
+
+## Suggested order
+
+1. Resolve the blocking questions with the client.
+2. Templates, opt-out and the HTML email with the logo (§1, §3 opt-out).
+3. Email log, sequence schema and the "Due today" queue (§2, §7).
+4. Listing-status check and founding-partner tracking (§4, §5).
+5. A/B subject reporting and the docs update (§6, §8).

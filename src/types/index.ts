@@ -119,6 +119,8 @@ export type OutreachContact = {
   response_date?: string
   notes?: string
   source_id?: string
+  /** Set when this contact's address opted out; sending to it is refused. */
+  opted_out_at?: string
   created_at: string
 }
 

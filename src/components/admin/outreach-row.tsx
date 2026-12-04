@@ -44,6 +44,7 @@ export function OutreachRow({ contact }: { contact: OutreachContact }) {
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-semibold text-foreground">{contact.company_name}</span>
             <Badge tone={status.tone}>{status.label}</Badge>
+            {contact.opted_out_at && <Badge tone="danger">Opted out</Badge>}
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
             {contact.website_url && (
