@@ -84,9 +84,10 @@ The current AI system prompt (`src/lib/outreach/generate-email.ts`) bans much of
 
 ## 6. Subject line A/B test
 
-- [ ] Store the subject variant on each sent email (`outreach_emails.subject_variant`).
-- [ ] Assign variants per contact, either alternating or set by hand in the composer.
-- [ ] Report reply rate by variant in admin. Without open tracking, reply rate is the only usable measure. Ask whether the client wants Resend open tracking turned on.
+- [x] Store the subject test and arm on each sent email (`outreach_emails.subject_test` / `subject_variant`, migration 0014). The server decides the arm; an edited subject is recorded as `custom` and not counted.
+- [x] Assign arms per company with a stable 50/50 hash on the Day 1 email. One test runs at a time, chosen on the outreach page (`app_settings`).
+- [x] Report reply rate per arm on the outreach page, with "too early to call" under 20 sends per arm.
+- [ ] Ask whether the client wants Resend open tracking turned on. Opens would give a faster signal than replies, but are unreliable with Apple Mail privacy.
 
 ## 7. Admin UI
 

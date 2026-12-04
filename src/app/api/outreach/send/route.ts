@@ -11,7 +11,9 @@ import {
   isSequenceStep,
 } from "@/lib/outreach/campaign-templates"
 import { renderOutreachEmail } from "@/lib/outreach/email-render"
+import { getActiveSubjectTestId } from "@/lib/admin/queries"
 import { getListingPresence } from "@/lib/outreach/listing-presence"
+import { assignArm, findSubjectTest, subjectForArm } from "@/lib/outreach/subject-tests"
 import { likeLiteral, normalizeEmail, optOutUrl } from "@/lib/outreach/opt-out"
 import { createAdminClient } from "@/lib/supabase/admin"
 
@@ -135,7 +137,7 @@ export async function POST(request: NextRequest) {
   // columns the campaign couldn't be advanced and the next step would repeat.
   const { data: current, error: currentError } = await supabase
     .from("outreach_contacts")
-    .select("status, campaign_last_step, company_name, website_url, source_id")
+    .select("status, campaign_last_step, company_name, contact_name, website_url, source_id")
     .eq("id", body.contactId)
     .maybeSingle()
 
@@ -286,6 +288,21 @@ export async function POST(request: NextRequest) {
     .in("status", ["pending", "contacted", "follow_up", "no_response"])
   if (statusError) failures.push(`status: ${statusError.message}`)
 
+  // Subject test arm, decided here rather than trusted from the client: the
+  // company's assigned arm, or "custom" if the subject was edited.
+  let subjectTest: { test: string; arm: string } | null = null
+  if (template) {
+    const test = findSubjectTest(await getActiveSubjectTestId())
+    if (test && test.templateId === template.id) {
+      const arm = assignArm(body.contactId, test.id)
+      const expected = subjectForArm(test, arm, {
+        company_name: current.company_name as string,
+        contact_name: (current.contact_name as string | null) ?? undefined,
+      })
+      subjectTest = { test: test.id, arm: body.subject.trim() === expected ? arm : "custom" }
+    }
+  }
+
   const { error: logError } = await supabase.from("outreach_emails").insert(
     targetIds.map((contactId) => ({
       contact_id: contactId,
@@ -294,6 +311,9 @@ export async function POST(request: NextRequest) {
       template_id: template?.id ?? null,
       ai_stage: template ? null : (body.aiStage ?? null),
       resend_id: data?.id ?? null,
+      // Only the company it was assigned for; shared-inbox rows ride along untested.
+      subject_test: contactId === body.contactId ? (subjectTest?.test ?? null) : null,
+      subject_variant: contactId === body.contactId ? (subjectTest?.arm ?? null) : null,
     }))
   )
   if (logError) failures.push(`log: ${logError.message}`)

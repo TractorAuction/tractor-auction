@@ -32,6 +32,7 @@ import {
 } from "@/lib/outreach/campaign-templates"
 import { suggestedEmailStage } from "@/lib/outreach/pipeline"
 import type { ListingPresence } from "@/lib/outreach/listing-presence"
+import { assignArm, findSubjectTest, subjectForArm } from "@/lib/outreach/subject-tests"
 import { OUTREACH_STAGES, findStage, resolveAngle } from "@/lib/outreach/templates"
 import { cn } from "@/lib/utils"
 import type { OutreachContact } from "@/types"
@@ -144,12 +145,26 @@ function CampaignProgress({ contact, state }: { contact: OutreachContact; state:
  */
 export function OutreachComposer({
   contact,
+  subjectTestId,
   onClose,
 }: {
   contact: OutreachContact
+  /** The subject line test running now, if any (chosen on the outreach page). */
+  subjectTestId?: string | null
   onClose: () => void
 }) {
   const router = useRouter()
+  const subjectTest = findSubjectTest(subjectTestId)
+
+  /** A campaign email for this company, with its test-arm subject if one applies. */
+  function draftFor(next: CampaignTemplate) {
+    const merged = mergeCampaignTemplate(next, contact)
+    if (subjectTest && subjectTest.templateId === next.id) {
+      const arm = assignArm(contact.id, subjectTest.id)
+      return { ...merged, subject: subjectForArm(subjectTest, arm, contact) }
+    }
+    return merged
+  }
   const aiStage = suggestedEmailStage(contact.status)
   const campaign = campaignState(contact)
   const campaignFits =
@@ -164,10 +179,10 @@ export function OutreachComposer({
   )
   const [stageId, setStageId] = useState(aiStage)
   const [subject, setSubject] = useState(() =>
-    campaignFits && initialTemplate ? mergeCampaignTemplate(initialTemplate, contact).subject : ""
+    campaignFits && initialTemplate ? draftFor(initialTemplate).subject : ""
   )
   const [body, setBody] = useState(() =>
-    campaignFits && initialTemplate ? mergeCampaignTemplate(initialTemplate, contact).body : ""
+    campaignFits && initialTemplate ? draftFor(initialTemplate).body : ""
   )
   const [to, setTo] = useState(contact.contact_email ?? "")
   const [busy, setBusy] = useState<"draft" | "send" | null>(null)
@@ -219,7 +234,7 @@ export function OutreachComposer({
   }
 
   function applyTemplate(next: CampaignTemplate) {
-    const merged = mergeCampaignTemplate(next, contact)
+    const merged = draftFor(next)
     setTemplate(next)
     setSubject(merged.subject)
     setBody(merged.body)
@@ -396,6 +411,15 @@ export function OutreachComposer({
             <p className="text-xs text-muted-foreground">
               The client&apos;s wording, signed by Troy Dunn. Only the name and company are filled in.
             </p>
+            {subjectTest && template?.id === subjectTest.templateId && (
+              <p className="text-xs text-muted-foreground">
+                Subject test running ({subjectTest.label}): this company gets the{" "}
+                <span className="font-medium text-foreground">
+                  {assignArm(contact.id, subjectTest.id) === "variant" ? "test subject" : "original subject"}
+                </span>
+                . Editing the subject takes this email out of the test.
+              </p>
+            )}
             <ListingStatus presence={presence} companyName={contact.company_name} />
             {template?.requiresUnlisted && listedState !== "not_listed" && (
               <p className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400">

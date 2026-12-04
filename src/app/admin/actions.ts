@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 
-import { mapOutreachContact } from "@/lib/admin/queries"
+import { ACTIVE_SUBJECT_TEST_KEY, mapOutreachContact } from "@/lib/admin/queries"
 import { requireAdmin } from "@/lib/auth/require-admin"
 import { geocodeZip } from "@/lib/geo/zip"
 import {
@@ -23,6 +23,7 @@ import {
   campaignState,
   isLastSequenceStep,
 } from "@/lib/outreach/campaign-templates"
+import { findSubjectTest } from "@/lib/outreach/subject-tests"
 import { createAdminClient } from "@/lib/supabase/admin"
 import type { ListingDocument } from "@/lib/meilisearch/client"
 import type { AuctionSource } from "@/types"
@@ -367,6 +368,21 @@ export async function skipCampaignStep(formData: FormData) {
       campaign_stop_reason: last ? "completed" : null,
     })
     .eq("id", id)
+  revalidatePath("/admin/outreach")
+}
+
+/** Picks which subject line test runs (or none). One at a time, per the brief. */
+export async function setActiveSubjectTest(formData: FormData) {
+  const supabase = await admin()
+  const id = text(formData.get("test"))
+  const test = findSubjectTest(id)
+
+  const { error } = await supabase.from("app_settings").upsert({
+    key: ACTIVE_SUBJECT_TEST_KEY,
+    value: test ? { id: test.id } : null,
+    updated_at: new Date().toISOString(),
+  })
+  if (error) console.error("[admin] setActiveSubjectTest:", error.message)
   revalidatePath("/admin/outreach")
 }
 

@@ -24,7 +24,13 @@ function shortDate(value?: string) {
  * you do here (email them, edit their details). Both open in place, full width,
  * so nothing is squeezed into a table cell.
  */
-export function OutreachRow({ contact }: { contact: OutreachContact }) {
+export function OutreachRow({
+  contact,
+  subjectTestId,
+}: {
+  contact: OutreachContact
+  subjectTestId?: string | null
+}) {
   const [panel, setPanel] = useState<"email" | "edit" | null>(null)
   const status = STATUS_META[contact.status]
   const step = nextStep(contact)
@@ -128,6 +134,7 @@ export function OutreachRow({ contact }: { contact: OutreachContact }) {
         <OutreachComposer
           key={`${contact.campaign_last_step ?? "none"}:${contact.campaign_stopped_at ?? ""}`}
           contact={contact}
+          subjectTestId={subjectTestId}
           onClose={() => setPanel(null)}
         />
       )}

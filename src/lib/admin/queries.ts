@@ -1,8 +1,11 @@
 import { mapListing } from "@/lib/listings/queries"
+import { REPLIED_STATUSES, findSubjectTest } from "@/lib/outreach/subject-tests"
 import { createAdminClient } from "@/lib/supabase/admin"
 import type { AuctionSource, Listing, OutreachContact } from "@/types"
 
 type Row = Record<string, unknown>
+
+export const ACTIVE_SUBJECT_TEST_KEY = "outreach_subject_test"
 
 function optional<T>(value: unknown): T | undefined {
   return value === null || value === undefined ? undefined : (value as T)
@@ -185,6 +188,74 @@ export async function getFoundingPartnerCount(): Promise<number | null> {
     return null
   }
   return count ?? 0
+}
+
+/** Which subject test is running, or null for none (or no app_settings yet). */
+export async function getActiveSubjectTestId(): Promise<string | null> {
+  const supabase = createAdminClient()
+  const { data, error } = await supabase
+    .from("app_settings")
+    .select("value")
+    .eq("key", ACTIVE_SUBJECT_TEST_KEY)
+    .maybeSingle()
+  if (error) {
+    console.error("[admin] active subject test:", error.message)
+    return null
+  }
+  const value = (data?.value ?? null) as { id?: string } | null
+  return findSubjectTest(value?.id)?.id ?? null
+}
+
+export type SubjectTestArmResult = { sent: number; replied: number }
+export type SubjectTestResult = {
+  testId: string
+  control: SubjectTestArmResult
+  variant: SubjectTestArmResult
+  /** Sends where the admin edited the subject: in neither arm. */
+  custom: number
+}
+
+/**
+ * Reply rate per arm. A send counts as replied when that company's status
+ * now shows they wrote back. One Day 1 email per company, so companies and
+ * sends are the same count.
+ */
+export async function getSubjectTestResults(
+  contacts: OutreachContact[]
+): Promise<SubjectTestResult[]> {
+  const supabase = createAdminClient()
+  const { data, error } = await supabase
+    .from("outreach_emails")
+    .select("contact_id, subject_test, subject_variant")
+    .not("subject_test", "is", null)
+  if (error) {
+    console.error("[admin] subject test results:", error.message)
+    return []
+  }
+
+  const statusById = new Map(contacts.map((contact) => [contact.id, contact.status]))
+  const results = new Map<string, SubjectTestResult>()
+
+  for (const row of data ?? []) {
+    const testId = row.subject_test as string
+    const result = results.get(testId) ?? {
+      testId,
+      control: { sent: 0, replied: 0 },
+      variant: { sent: 0, replied: 0 },
+      custom: 0,
+    }
+    const arm = row.subject_variant as "control" | "variant" | "custom" | null
+    if (arm === "control" || arm === "variant") {
+      result[arm].sent += 1
+      const status = statusById.get(row.contact_id as string)
+      if (status && REPLIED_STATUSES.includes(status)) result[arm].replied += 1
+    } else {
+      result.custom += 1
+    }
+    results.set(testId, result)
+  }
+
+  return [...results.values()]
 }
 
 export function mapOutreachContact(row: Row): OutreachContact {

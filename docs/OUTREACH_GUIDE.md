@@ -66,6 +66,20 @@ status.
    (Replied, Declined and so on) or they opt out. To delay an email, change
    the follow-up date under **Details**.
 
+### Subject line test
+
+Open **Subject line test** on the outreach page and pick the test to run:
+**Positioning** ("The Google of Tractor Auctions") or **Exclusivity** ("25
+auction companies. FREE LEADS FOREVER."). Half the companies get that subject
+on their Day 1 email and half keep the original. Each company always gets the
+same half; the composer shows which. Don't edit the subject of a Day 1 email
+during a test, or that email won't count.
+
+Results show the reply rate for each half. A reply is any company whose
+status shows they wrote back, including Declined, so keep statuses up to
+date. Run one test at a time, and wait for at least 20 sends in each half
+before deciding.
+
 ### Founding partner spots
 
 The outreach page header shows how many of the 25 founding partner spots are

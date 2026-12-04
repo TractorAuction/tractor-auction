@@ -3,7 +3,13 @@ import Link from "next/link"
 
 import { OutreachRow } from "@/components/admin/outreach-row"
 import { Button } from "@/components/ui/button"
-import { getFoundingPartnerCount, getOutreachContacts } from "@/lib/admin/queries"
+import { SubjectTestPanel } from "@/components/admin/subject-test-panel"
+import {
+  getActiveSubjectTestId,
+  getFoundingPartnerCount,
+  getOutreachContacts,
+  getSubjectTestResults,
+} from "@/lib/admin/queries"
 import { FOUNDING_PARTNER_LIMIT } from "@/lib/outreach/campaign-templates"
 import {
   STAGE_GROUPS,
@@ -52,7 +58,12 @@ export default async function AdminOutreachPage(props: PageProps<"/admin/outreac
 
   // ~70 rows: load once, count and filter here so the summary always shows
   // the whole pipeline whatever filter is applied.
-  const [all, foundingCount] = await Promise.all([getOutreachContacts(), getFoundingPartnerCount()])
+  const [all, foundingCount, subjectTestId] = await Promise.all([
+    getOutreachContacts(),
+    getFoundingPartnerCount(),
+    getActiveSubjectTestId(),
+  ])
+  const subjectTestResults = await getSubjectTestResults(all)
   const spotsLeft =
     foundingCount === null ? null : Math.max(0, FOUNDING_PARTNER_LIMIT - foundingCount)
   const now = new Date()
@@ -224,6 +235,8 @@ export default async function AdminOutreachPage(props: PageProps<"/admin/outreac
         </p>
       )}
 
+      <SubjectTestPanel activeTestId={subjectTestId} results={subjectTestResults} />
+
       {/* Search + tier filter */}
       <div className="flex flex-col gap-3">
         <form className="flex gap-2" role="search">
@@ -309,7 +322,7 @@ export default async function AdminOutreachPage(props: PageProps<"/admin/outreac
                 </h2>
                 <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-background">
                   {rows.map((contact) => (
-                    <OutreachRow key={contact.id} contact={contact} />
+                    <OutreachRow key={contact.id} contact={contact} subjectTestId={subjectTestId} />
                   ))}
                 </ul>
               </section>
