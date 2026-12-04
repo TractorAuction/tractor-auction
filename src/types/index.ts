@@ -18,6 +18,9 @@ export type AuctionSource = {
   status: "active" | "inactive" | "pending"
   is_featured: boolean
   is_sponsored: boolean
+  /** One of the first 25 Founding Auction Partners (capped in the database). */
+  is_founding_partner?: boolean
+  founding_partner_since?: string
   last_synced_at?: string
   created_at: string
   /**

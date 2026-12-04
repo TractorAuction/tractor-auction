@@ -72,13 +72,13 @@ The current AI system prompt (`src/lib/outreach/generate-email.ts`) bans much of
 
 - [x] **Listing status check** (`lib/outreach/listing-presence.ts`): counts active listings matched by source (linked, or same domain/name), by `original_url` on the company's domain, or by `auction_company` name. The composer shows "Listed / Not listed" and blocks FOMO 1/2 for listed companies; the send route re-checks and refuses if listed or if the check fails.
 - [ ] **Name check:** show the parsed first name and company name in the preview for confirmation.
-- [ ] **Founding spots check:** show the live remaining count in the outreach header.
+- [x] **Founding spots check:** the live remaining count ("N of 25 founding partner spots left") is shown in the outreach header.
 
 ## 5. Founding partner tracking (product side)
 
-- [ ] Add an `is_founding_partner` flag and `founding_partner_since` to `auction_sources`/partners, plus an admin toggle.
-- [ ] Spots remaining = 25 − the number of founding partners. Show it in admin, and add it as an optional merge field only if the client wants live counts in the copy.
-- [ ] Optionally cap the count at 25 in the DB or a server action.
+- [x] `is_founding_partner` and `founding_partner_since` on `auction_sources` (migration 0013), with a "Make / Remove founding partner" button on Admin → Sources.
+- [x] Spots remaining = 25 − the number of founding partners, shown on Sources and Outreach. A merge field for the count is still open: only add it if the client wants live counts in the copy.
+- [x] Cap of 25 enforced by a database trigger, which serialises concurrent grants; the UI disables the button when the spots are full.
 - [ ] **3 months of free Featured:** when a source becomes a founding partner, create a `sponsored_placements` row (`featured_source` or `featured_listing`) with `end_date` 3 months out. Make sure expired placements stop showing.
 - [ ] Update the partner landing page (`src/app/partner/page.tsx`) to the founding-partner offer and the "Google of Tractor Auctions" line, if the client approves.
 

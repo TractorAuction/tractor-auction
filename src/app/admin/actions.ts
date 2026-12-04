@@ -18,7 +18,11 @@ import {
 import { runSource } from "@/lib/ingestion/run"
 import { mapListing } from "@/lib/listings/queries"
 import { patchListing, syncListings } from "@/lib/meilisearch/sync"
-import { campaignState, isLastSequenceStep } from "@/lib/outreach/campaign-templates"
+import {
+  FOUNDING_PARTNER_LIMIT,
+  campaignState,
+  isLastSequenceStep,
+} from "@/lib/outreach/campaign-templates"
 import { createAdminClient } from "@/lib/supabase/admin"
 import type { ListingDocument } from "@/lib/meilisearch/client"
 import type { AuctionSource } from "@/types"
@@ -259,6 +263,33 @@ export async function setSourceStatus(formData: FormData) {
 
   await supabase.from("auction_sources").update({ status }).eq("id", id)
   revalidatePath("/admin/sources")
+}
+
+/**
+ * Grants or removes a Founding Auction Partner spot. The database refuses a
+ * 26th (migration 0013); that refusal comes back to the page as a notice.
+ */
+export async function setFoundingPartner(formData: FormData) {
+  const supabase = await admin()
+  const id = text(formData.get("id"))
+  const grant = formData.get("founding") === "on"
+  if (!id) return
+
+  const { error } = await supabase
+    .from("auction_sources")
+    .update({ is_founding_partner: grant })
+    .eq("id", id)
+
+  revalidatePath("/admin/sources")
+  revalidatePath("/admin/outreach")
+
+  if (error) {
+    console.error("[admin] setFoundingPartner:", error.message)
+    const notice = /founding partner spots are taken/i.test(error.message)
+      ? `All ${FOUNDING_PARTNER_LIMIT} founding partner spots are taken.`
+      : "Couldn't update the founding partner flag. Has migration 0013_founding_partners.sql been run?"
+    redirect(`/admin/sources?notice=${encodeURIComponent(notice)}`)
+  }
 }
 
 // ---------------------------------------------------------------------------

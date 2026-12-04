@@ -134,6 +134,8 @@ export function mapSource(row: Row): AuctionSource {
     status: (optional<string>(row.status) ?? "pending") as AuctionSource["status"],
     is_featured: Boolean(row.is_featured),
     is_sponsored: Boolean(row.is_sponsored),
+    is_founding_partner: Boolean(row.is_founding_partner),
+    founding_partner_since: optional<string>(row.founding_partner_since),
     last_synced_at: optional<string>(row.last_synced_at),
     sync_enabled: Boolean(row.sync_enabled),
     last_sync_status: optional<AuctionSource["last_sync_status"]>(row.last_sync_status),
@@ -165,6 +167,24 @@ export async function getAdminSources() {
     ...mapSource(row as Row),
     listingCount: counts.get((row as Row).id as string) ?? 0,
   }))
+}
+
+/**
+ * Live founding partner count, the only number outreach may quote. Null when
+ * it can't be read (e.g. migration 0013 not run), so the UI says "unknown"
+ * instead of showing a made-up figure.
+ */
+export async function getFoundingPartnerCount(): Promise<number | null> {
+  const supabase = createAdminClient()
+  const { count, error } = await supabase
+    .from("auction_sources")
+    .select("id", { count: "exact", head: true })
+    .eq("is_founding_partner", true)
+  if (error) {
+    console.error("[admin] founding partner count:", error.message)
+    return null
+  }
+  return count ?? 0
 }
 
 export function mapOutreachContact(row: Row): OutreachContact {

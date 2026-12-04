@@ -13,6 +13,9 @@ import type { OutreachContact } from "@/types"
  * recommended drafts had none, and their brief asks for names to be verified.
  */
 
+/** "Our first 25 Founding Auction Partners". Also enforced in migration 0013. */
+export const FOUNDING_PARTNER_LIMIT = 25
+
 export type CampaignTemplate = {
   id: string
   /** Name from the client's document. */

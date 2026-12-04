@@ -1,8 +1,9 @@
-import { setSourceStatus, syncSourceNow, upsertSource } from "@/app/admin/actions"
+import { setFoundingPartner, setSourceStatus, syncSourceNow, upsertSource } from "@/app/admin/actions"
 import { Badge, DataTable } from "@/components/admin/data-table"
 import { Button } from "@/components/ui/button"
 import { getAdminSources } from "@/lib/admin/queries"
 import { formatDateTime } from "@/lib/format"
+import { FOUNDING_PARTNER_LIMIT } from "@/lib/outreach/campaign-templates"
 import type { AuctionSource } from "@/types"
 
 // "Sync now" runs a feed inside this page's server action.
@@ -142,17 +143,35 @@ function SourceForm({ source }: { source?: AuctionSource }) {
   )
 }
 
-export default async function AdminSourcesPage() {
+export default async function AdminSourcesPage(props: PageProps<"/admin/sources">) {
+  const params = await props.searchParams
+  const rawNotice = Array.isArray(params.notice) ? params.notice[0] : params.notice
+  // Only the fixed messages setFoundingPartner sends, never arbitrary text from the URL.
+  const notice = rawNotice && /^(All \d+ founding partner spots are taken\.|Couldn't update the founding partner flag\.)/.test(rawNotice)
+    ? rawNotice
+    : undefined
+
   const sources = await getAdminSources()
+  const foundingCount = sources.filter((source) => source.is_founding_partner).length
+  const foundingFull = foundingCount >= FOUNDING_PARTNER_LIMIT
 
   return (
     <>
       <div>
         <h1 className="text-2xl font-semibold text-foreground">Auction sources</h1>
         <p className="text-sm text-muted-foreground">
-          {sources.length} sources · listing counts are live and active-only.
+          {sources.length} sources · listing counts are live and active-only ·{" "}
+          <span className="font-medium text-foreground">
+            {foundingCount} of {FOUNDING_PARTNER_LIMIT} founding partner spots taken
+          </span>
         </p>
       </div>
+
+      {notice && (
+        <p className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-foreground">
+          {notice}
+        </p>
+      )}
 
       <DataTable
         rows={sources}
@@ -229,6 +248,7 @@ export default async function AdminSourcesPage() {
               <div className="flex items-center gap-1.5">
                 <Badge tone={statusTones[row.status]}>{row.status}</Badge>
                 {row.is_featured && <Badge tone="success">Featured</Badge>}
+                {row.is_founding_partner && <Badge tone="success">Founding partner</Badge>}
               </div>
             ),
           },
@@ -249,6 +269,23 @@ export default async function AdminSourcesPage() {
                   {row.status === "active" ? "Deactivate" : "Activate"}
                 </Button>
               </form>
+                <form action={setFoundingPartner}>
+                  <input type="hidden" name="id" value={row.id} />
+                  {!row.is_founding_partner && <input type="hidden" name="founding" value="on" />}
+                  <Button
+                    type="submit"
+                    size="xs"
+                    variant="outline"
+                    disabled={!row.is_founding_partner && foundingFull}
+                    title={
+                      !row.is_founding_partner && foundingFull
+                        ? `All ${FOUNDING_PARTNER_LIMIT} spots are taken`
+                        : undefined
+                    }
+                  >
+                    {row.is_founding_partner ? "Remove founding partner" : "Make founding partner"}
+                  </Button>
+                </form>
                 {row.sync_enabled && (
                   <form action={syncSourceNow}>
                     <input type="hidden" name="id" value={row.id} />

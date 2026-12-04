@@ -3,7 +3,8 @@ import Link from "next/link"
 
 import { OutreachRow } from "@/components/admin/outreach-row"
 import { Button } from "@/components/ui/button"
-import { getOutreachContacts } from "@/lib/admin/queries"
+import { getFoundingPartnerCount, getOutreachContacts } from "@/lib/admin/queries"
+import { FOUNDING_PARTNER_LIMIT } from "@/lib/outreach/campaign-templates"
 import {
   STAGE_GROUPS,
   TIERS,
@@ -51,7 +52,9 @@ export default async function AdminOutreachPage(props: PageProps<"/admin/outreac
 
   // ~70 rows: load once, count and filter here so the summary always shows
   // the whole pipeline whatever filter is applied.
-  const all = await getOutreachContacts()
+  const [all, foundingCount] = await Promise.all([getOutreachContacts(), getFoundingPartnerCount()])
+  const spotsLeft =
+    foundingCount === null ? null : Math.max(0, FOUNDING_PARTNER_LIMIT - foundingCount)
   const now = new Date()
 
   const stageCounts = Object.fromEntries(STAGE_GROUPS.map((group) => [group.id, 0])) as Record<
@@ -98,6 +101,18 @@ export default async function AdminOutreachPage(props: PageProps<"/admin/outreac
             Ask auction companies for a listings feed. For each company: add a contact email,
             write the email with AI, read it, send. When they reply, open{" "}
             <span className="font-medium text-foreground">Details</span> and update the status.
+          </p>
+          <p className="text-sm">
+            <Link href="/admin/sources" className="font-medium text-foreground hover:text-primary hover:underline">
+              {spotsLeft === null
+                ? "Founding partner spots: count unavailable (run migration 0013)"
+                : `${spotsLeft} of ${FOUNDING_PARTNER_LIMIT} founding partner spots left`}
+            </Link>
+            {spotsLeft !== null && (
+              <span className="text-muted-foreground">
+                {" "}· the only number the emails may quote. Grant spots on the Sources page.
+              </span>
+            )}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

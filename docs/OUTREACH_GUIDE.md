@@ -66,6 +66,13 @@ status.
    (Replied, Declined and so on) or they opt out. To delay an email, change
    the follow-up date under **Details**.
 
+### Founding partner spots
+
+The outreach page header shows how many of the 25 founding partner spots are
+left. That live number is the only one to quote to a company. When a company
+accepts, open **Admin → Sources**, find their source (add it first if needed)
+and click **Make founding partner**. The site won't allow more than 25.
+
 Companies in the campaign don't show under **Follow-ups due**, so they can't
 get an AI follow-up on top of a campaign email.
 
