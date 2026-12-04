@@ -1,16 +1,32 @@
 "use client"
 
-import { AlertTriangle, Ban, CheckCircle2, FileText, Loader2, Send, Sparkles, X } from "lucide-react"
+import {
+  AlertTriangle,
+  Ban,
+  CheckCircle2,
+  CircleStop,
+  FileText,
+  Loader2,
+  Send,
+  SkipForward,
+  Sparkles,
+  X,
+} from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
 
+import { skipCampaignStep, stopCampaign } from "@/app/admin/actions"
 import { Button } from "@/components/ui/button"
 import {
   CAMPAIGN_SEQUENCE,
   CAMPAIGN_TEMPLATES,
+  type CampaignState,
   type CampaignTemplate,
+  campaignState,
   daysUntilNextStep,
   findUnfilledPlaceholder,
+  isLastSequenceStep,
+  isSequenceStep,
   mergeCampaignTemplate,
   suggestedCampaignTemplate,
 } from "@/lib/outreach/campaign-templates"
@@ -33,6 +49,58 @@ function pillClass(active: boolean) {
 
 type Mode = "campaign" | "ai"
 
+const STOPPED_TEXT = {
+  manual: "Campaign stopped by hand. Sending any campaign email restarts it.",
+  opted_out: "Campaign stopped: they opted out.",
+  status: "Campaign stopped: they replied or the company has moved on in the pipeline.",
+} as const
+
+/** One line on where this company is in the campaign, with skip / stop. */
+function CampaignProgress({ contact, state }: { contact: OutreachContact; state: CampaignState }) {
+  if (state.kind === "not_started") {
+    return (
+      <p className="text-xs text-muted-foreground">
+        Not in the campaign yet. Sending Day 1 starts it; each send schedules the next email.
+      </p>
+    )
+  }
+  if (state.kind === "completed") {
+    return <p className="text-xs text-muted-foreground">All {CAMPAIGN_SEQUENCE.length} campaign emails sent.</p>
+  }
+  if (state.kind === "stopped") {
+    return <p className="text-xs text-muted-foreground">{STOPPED_TEXT[state.reason]}</p>
+  }
+
+  const dueText = state.due
+    ? "due now"
+    : contact.follow_up_date
+      ? `due ${new Date(contact.follow_up_date).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`
+      : "not scheduled"
+
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
+      <span className={cn("font-medium", state.due ? "text-amber-700 dark:text-amber-400" : "text-foreground")}>
+        Step {state.stepNumber} of {CAMPAIGN_SEQUENCE.length}: Day {state.next.day} · {state.next.name}, {dueText}
+      </span>
+      <form action={skipCampaignStep}>
+        <input type="hidden" name="id" value={contact.id} />
+        <input type="hidden" name="step" value={state.next.id} />
+        <button type="submit" className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground hover:underline">
+          <SkipForward className="size-3" />
+          Skip this step
+        </button>
+      </form>
+      <form action={stopCampaign}>
+        <input type="hidden" name="id" value={contact.id} />
+        <button type="submit" className="inline-flex items-center gap-1 text-muted-foreground hover:text-destructive hover:underline">
+          <CircleStop className="size-3" />
+          Stop campaign
+        </button>
+      </form>
+    </div>
+  )
+}
+
 /**
  * Pick → review → confirm → send. Two ways to get a draft: the client's
  * founding-partner campaign emails (fixed copy, merge fields filled in) or an
@@ -49,8 +117,12 @@ export function OutreachComposer({
 }) {
   const router = useRouter()
   const aiStage = suggestedEmailStage(contact.status)
-  const campaignFits = aiStage === "first_contact" || aiStage === "follow_up"
-  const initialTemplate = suggestedCampaignTemplate(contact.status)
+  const campaign = campaignState(contact)
+  const campaignFits =
+    campaign.kind === "active" || aiStage === "first_contact" || aiStage === "follow_up"
+  const initialTemplate = suggestedCampaignTemplate(contact)
+  const lastIndex = CAMPAIGN_SEQUENCE.findIndex((step) => step.id === contact.campaign_last_step)
+  const sentSteps = new Set(CAMPAIGN_SEQUENCE.slice(0, lastIndex + 1).map((step) => step.id))
 
   const [mode, setMode] = useState<Mode>(campaignFits ? "campaign" : "ai")
   const [template, setTemplate] = useState<CampaignTemplate | undefined>(
@@ -68,6 +140,7 @@ export function OutreachComposer({
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [sentFollowUpDays, setSentFollowUpDays] = useState<number | null>(null)
+  const [warning, setWarning] = useState<string | null>(null)
 
   const angle = resolveAngle(contact)
   const stage = findStage(stageId)
@@ -127,11 +200,20 @@ export function OutreachComposer({
       const response = await fetch("/api/outreach/send", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contactId: contact.id, to: to.trim(), subject, body, followUpDays }),
+        body: JSON.stringify({
+          contactId: contact.id,
+          to: to.trim(),
+          subject,
+          body,
+          followUpDays,
+          templateId: mode === "campaign" ? template?.id : undefined,
+          aiStage: mode === "ai" ? stageId : undefined,
+        }),
       })
       const payload = await response.json()
       if (payload.error) throw new Error(payload.error)
-      setSentFollowUpDays(followUpDays)
+      setWarning(payload.warning ?? null)
+      setSentFollowUpDays(payload.data?.followUpDays ?? followUpDays)
       // The row's status and follow-up date changed server side.
       router.refresh()
     } catch (cause) {
@@ -167,8 +249,13 @@ export function OutreachComposer({
           <div>
             <p className="font-medium text-foreground">Sent to {to}</p>
             <p className="text-xs text-muted-foreground">
-              Marked as contacted. A follow-up reminder is set for {sentFollowUpDays} days from now.
+              {mode === "campaign" && template && isSequenceStep(template)
+                ? isLastSequenceStep(template)
+                  ? `That was the last campaign email. Check back in ${sentFollowUpDays} days; mark them No response if they haven't replied.`
+                  : `Campaign moved on. The next email is due in ${sentFollowUpDays} days.`
+                : `A follow-up reminder is set for ${sentFollowUpDays} days from now.`}
             </p>
+            {warning && <p className="text-xs text-amber-700 dark:text-amber-400">{warning}</p>}
           </div>
         </div>
         <Button size="sm" variant="ghost" onClick={onClose}>
@@ -217,6 +304,7 @@ export function OutreachComposer({
 
         {mode === "campaign" ? (
           <>
+            <CampaignProgress contact={contact} state={campaign} />
             <div className="flex flex-wrap gap-1.5">
               {CAMPAIGN_SEQUENCE.map((option) => (
                 <button
@@ -225,7 +313,9 @@ export function OutreachComposer({
                   onClick={() => applyTemplate(option)}
                   aria-pressed={option.id === template?.id}
                   className={pillClass(option.id === template?.id)}
+                  title={sentSteps.has(option.id) ? "Already sent or skipped" : undefined}
                 >
+                  {sentSteps.has(option.id) && <CheckCircle2 className="mr-1 inline size-3.5" />}
                   Day {option.day} · {option.name}
                 </button>
               ))}

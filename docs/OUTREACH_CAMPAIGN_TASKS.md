@@ -53,16 +53,17 @@ The current AI system prompt (`src/lib/outreach/generate-email.ts`) bans much of
 
 ## 2. Sequence engine
 
-- [ ] Add schema for each contact's place in the sequence: `sequence_step`, `sequence_started_at`, `next_send_at`, `sequence_stopped_reason`. This needs a new migration (0011).
-- [ ] Add an `outreach_emails` log table: contact_id, template_id, subject, subject_variant, resend_id, sent_at. Today only `outreach_date` is stored, so there's no history.
-- [ ] Schedule steps for Days 1, 4, 8, 14 and 21, replacing the fixed +7-day follow-up in `send/route.ts`.
-- [ ] Skip rule: if the company already has listings on the site, skip FOMO 2 and FOMO 1 and go to the next step.
-- [ ] Decide between a manual and an automatic flow. **Recommendation:** an admin "Due today" queue with one-click review and send, so Troy still checks each email. A cron job that sends automatically is the alternative.
-- [ ] Keep the existing guard against sending to the same shared inbox within 30 days. Make sure it works with the sequence, so one email names every company at that inbox.
+- [x] Schema for each contact's place in the sequence (migration 0012): `campaign_last_step`, `campaign_stopped_at`, `campaign_stop_reason`. The due date is the existing `follow_up_date`; the next step and whether the campaign still runs are derived (`campaignState()` in `campaign-templates.ts`).
+- [x] `outreach_emails` log table: contact_id, to_email, subject, template_id or ai_stage, resend_id, sent_at. `subject_variant` is left for §6.
+- [x] Schedule steps for Days 1, 4, 8, 14 and 21: each send sets the next due date by the campaign's gaps (3, 4, 6, 7 days), computed on the server.
+- [x] Skip rule (manual for now): "Skip this step" in the composer. Automatic skipping waits on the listing check in §4.
+- [x] Manual flow: a "Campaign emails due" card filters the queue, and each email is still reviewed before sending. No auto-send cron.
+- [ ] Shared inboxes: the 30-day guard still blocks a campaign step to an inbox another company already got an email at. Campaign steps for shared inboxes need the batch flow or a combined email.
+- [ ] Batch: the AI "First contact" batch still lists pending companies, so it competes with campaign Day 1. Decide whether to hide it while the campaign runs.
 
 ## 3. Stop conditions
 
-- [ ] Stop the sequence when the status moves to responded, declined or any later stage (manual today).
+- [x] Stop the sequence when the status moves to replied, declined or any later stage. This is derived from the status, so updating the row is enough. "Stop campaign" in the composer stops it by hand.
 - [x] Opt-out endpoint, `/api/outreach/unsubscribe`, with a signed token, copying the pattern in `api/alerts/unsubscribe`. It sets a new `opted_out` status or flag and stops the sequence.
 - [ ] Optional: detect replies automatically with a Resend inbound webhook. This needs the MX/inbox decision.
 - [ ] Stop on hard bounces and spam complaints with a Resend webhook. Mark the contact and stop.

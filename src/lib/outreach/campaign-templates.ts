@@ -244,12 +244,71 @@ export function daysUntilNextStep(template: CampaignTemplate): number {
   return next ? next.day! - template.day : 7
 }
 
+export function isSequenceStep(template: CampaignTemplate) {
+  return Boolean(template.day)
+}
+
+export function isLastSequenceStep(template: CampaignTemplate) {
+  return template.id === CAMPAIGN_SEQUENCE[CAMPAIGN_SEQUENCE.length - 1].id
+}
+
+/** The step after `lastStepId`; the first step when nothing has been sent. */
+export function nextSequenceStep(lastStepId?: string): CampaignTemplate | undefined {
+  if (!lastStepId) return CAMPAIGN_SEQUENCE[0]
+  const index = CAMPAIGN_SEQUENCE.findIndex((step) => step.id === lastStepId)
+  return index === -1 ? undefined : CAMPAIGN_SEQUENCE[index + 1]
+}
+
+/** Statuses in which the campaign keeps going. Anything else means they replied or it's closed. */
+const WAITING_STATUSES: ReadonlyArray<OutreachContact["status"]> = ["contacted", "follow_up"]
+
+export type CampaignState =
+  | { kind: "not_started" }
+  | {
+      kind: "active"
+      next: CampaignTemplate
+      /** 1-based position of `next` in the sequence. */
+      stepNumber: number
+      due: boolean
+    }
+  | { kind: "completed" }
+  | { kind: "stopped"; reason: "manual" | "opted_out" | "status" }
+
 /**
- * Preselects Day 1 for a company never emailed. Past that, which step is next
- * isn't recorded yet (no send history), so the admin picks.
+ * Where a company is in the founding partner campaign. Derived, not stored:
+ * a reply (status moved on) or an opt-out stops it with no extra bookkeeping,
+ * and follow_up_date is the due date, so editing that date reschedules it.
  */
-export function suggestedCampaignTemplate(status: OutreachContact["status"]) {
-  return status === "pending" ? CAMPAIGN_SEQUENCE[0] : undefined
+export function campaignState(
+  contact: Pick<
+    OutreachContact,
+    "status" | "follow_up_date" | "opted_out_at" | "campaign_last_step" | "campaign_stopped_at" | "campaign_stop_reason"
+  >,
+  now = new Date()
+): CampaignState {
+  if (!contact.campaign_last_step) return { kind: "not_started" }
+  if (contact.opted_out_at) return { kind: "stopped", reason: "opted_out" }
+  if (contact.campaign_stop_reason === "completed") return { kind: "completed" }
+  if (contact.campaign_stopped_at) return { kind: "stopped", reason: "manual" }
+  if (!WAITING_STATUSES.includes(contact.status)) return { kind: "stopped", reason: "status" }
+
+  const next = nextSequenceStep(contact.campaign_last_step)
+  if (!next) return { kind: "completed" }
+
+  return {
+    kind: "active",
+    next,
+    stepNumber: CAMPAIGN_SEQUENCE.indexOf(next) + 1,
+    due: Boolean(contact.follow_up_date && new Date(contact.follow_up_date) <= now),
+  }
+}
+
+/** The email to preselect in the composer, if the campaign has an obvious next one. */
+export function suggestedCampaignTemplate(contact: Parameters<typeof campaignState>[0]) {
+  const state = campaignState(contact)
+  if (state.kind === "active") return state.next
+  if (state.kind === "not_started" && contact.status === "pending") return CAMPAIGN_SEQUENCE[0]
+  return undefined
 }
 
 // Role inboxes and team names aren't a person to greet.

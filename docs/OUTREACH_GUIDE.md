@@ -43,15 +43,33 @@ whose follow-up date has arrived). **Export CSV** downloads the whole list.
    box is exactly what gets sent.
 4. Click **Send**.
 
-After a successful send, the status changes to **Contacted** by itself and the
-outreach date is recorded. The follow-up date is set to the next step in the
-campaign (3, 4, 6 or 7 days out), or 7 days for AI drafts.
+After a successful send, the outreach date is recorded and every email is
+logged. The status moves to **Contacted** (first email) or **Followed up**
+(later ones), but never backwards: a company that already replied keeps its
+status.
+
+### Running the founding partner campaign
+
+1. Send **Day 1** to a company. That starts the campaign for them.
+2. Each send schedules the next email: 3, 4, 6 and 7 days later. The row says
+   what's next ("Campaign next: Day 4 · FOMO 2").
+3. Each morning, click **Campaign emails due** at the top. It lists every
+   company whose next email is due. Open **Email**: the right step is already
+   loaded. Read it, send it.
+4. **Skip this step** marks the next email done without sending it (for
+   example FOMO 1/2 when the company turns out to be listed); the one after it
+   is due straight away. **Stop campaign** stops it for that company.
+5. The campaign stops by itself when you move the company's status on
+   (Replied, Declined and so on) or they opt out. To delay an email, change
+   the follow-up date under **Details**.
+
+Companies in the campaign don't show under **Follow-ups due**, so they can't
+get an AI follow-up on top of a campaign email.
 
 Every email goes out with the TractorAuction.com logo at the top and an
 **opt-out link** at the bottom. When someone opts out, their row shows an
 **Opted out** badge and any further email to that address is refused, for
-every company that shares it. Stop the campaign for a company as soon as they
-reply.
+every company that shares it.
 
 Safety check: if the same email address was already contacted in the last 30 days
 (for example Ritchie Bros. and IronPlanet share one contact), the send is blocked

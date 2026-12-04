@@ -2,9 +2,16 @@ import { NextRequest, NextResponse } from "next/server"
 import { Resend } from "resend"
 
 import { requireAdmin } from "@/lib/auth/require-admin"
-import { findUnfilledPlaceholder } from "@/lib/outreach/campaign-templates"
+import {
+  CAMPAIGN_SEQUENCE,
+  daysUntilNextStep,
+  findCampaignTemplate,
+  findUnfilledPlaceholder,
+  isLastSequenceStep,
+  isSequenceStep,
+} from "@/lib/outreach/campaign-templates"
 import { renderOutreachEmail } from "@/lib/outreach/email-render"
-import { normalizeEmail, optOutUrl } from "@/lib/outreach/opt-out"
+import { likeLiteral, normalizeEmail, optOutUrl } from "@/lib/outreach/opt-out"
 import { createAdminClient } from "@/lib/supabase/admin"
 
 /**
@@ -29,6 +36,10 @@ export async function POST(request: NextRequest) {
     subject?: string
     body?: string
     followUpDays?: number
+    /** campaign-templates.ts id when the email is a founding partner campaign email. */
+    templateId?: string
+    /** templates.ts stage id when the email is an AI draft. */
+    aiStage?: string
     /** Set only after the admin has confirmed a second email to the same address. */
     allowDuplicate?: boolean
     /** Other rows this one email also covers (same inbox); they advance too. */
@@ -114,6 +125,43 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ data: null, error: "Invalid contactId" }, { status: 400 })
   }
 
+  const template = body.templateId ? findCampaignTemplate(body.templateId) : undefined
+  if (body.templateId && !template) {
+    return NextResponse.json({ data: null, error: "Unknown campaign template" }, { status: 400 })
+  }
+
+  // Also proves migration 0012 is in before anything is sent: without its
+  // columns the campaign couldn't be advanced and the next step would repeat.
+  const { data: current, error: currentError } = await supabase
+    .from("outreach_contacts")
+    .select("status, campaign_last_step")
+    .eq("id", body.contactId)
+    .maybeSingle()
+
+  if (currentError) {
+    console.error("[api/outreach/send] contact lookup", currentError.message)
+    return NextResponse.json(
+      {
+        data: null,
+        error:
+          "Couldn't load the contact, so nothing was sent. Has migration 0012_outreach_sequence.sql been run?",
+      },
+      { status: 500 }
+    )
+  }
+  if (!current) {
+    return NextResponse.json({ data: null, error: "Contact not found" }, { status: 404 })
+  }
+
+  // Sending the same campaign step twice is almost always a double click or a
+  // stale tab.
+  if (template && current.campaign_last_step === template.id) {
+    return NextResponse.json(
+      { data: null, error: `${template.name} was already sent to this company. Not sent.` },
+      { status: 409 }
+    )
+  }
+
   // Two CRM rows can share one inbox (Ritchie Bros. owns IronPlanet and both
   // list the same person). A second cold email to someone we just contacted
   // reads as spam, so it needs an explicit confirmation.
@@ -122,7 +170,7 @@ export async function POST(request: NextRequest) {
     const { data: earlier } = await supabase
       .from("outreach_contacts")
       .select("company_name")
-      .ilike("contact_email", body.to.trim())
+      .ilike("contact_email", likeLiteral(normalizeEmail(body.to)))
       .not("id", "in", `(${[body.contactId, ...alsoIds].join(",")})`)
       .gte("outreach_date", since)
       .limit(1)
@@ -166,32 +214,71 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ data: null, error: error.message }, { status: 502 })
   }
 
-  // Only advance the pipeline once the send actually succeeded.
+  // Everything below runs only once the email has actually gone out.
   const now = new Date()
-  const followUp = new Date(now.getTime() + (body.followUpDays ?? 7) * 86_400_000)
 
-  await supabase
-    .from("outreach_contacts")
-    .update({
-      status: "contacted",
-      outreach_date: now.toISOString(),
-      follow_up_date: followUp.toISOString(),
-    })
-    .eq("id", body.contactId)
-
-  // Only rows that really share this inbox, so the field can't be used to
-  // mark arbitrary companies as contacted.
+  // Other rows this email covers: only ones that really share this inbox, so
+  // the field can't be used to advance arbitrary companies.
+  let targetIds = [body.contactId]
   if (alsoIds.length > 0) {
-    await supabase
+    const { data: shared } = await supabase
       .from("outreach_contacts")
-      .update({
-        status: "contacted",
-        outreach_date: now.toISOString(),
-        follow_up_date: followUp.toISOString(),
-      })
+      .select("id")
       .in("id", alsoIds)
-      .ilike("contact_email", body.to.trim())
+      .ilike("contact_email", likeLiteral(normalizeEmail(body.to)))
+    targetIds = [body.contactId, ...(shared ?? []).map((row) => row.id as string)]
   }
 
-  return NextResponse.json({ data: { id: data?.id ?? null }, error: null })
+  // Campaign steps follow the campaign's own gaps; the client's value is ignored.
+  const followUpDays = template ? daysUntilNextStep(template) : (body.followUpDays ?? 7)
+  const patch: Record<string, unknown> = {
+    outreach_date: now.toISOString(),
+    follow_up_date: new Date(now.getTime() + followUpDays * 86_400_000).toISOString(),
+  }
+
+  if (template && isSequenceStep(template)) {
+    patch.campaign_last_step = template.id
+    // Sending a step restarts a campaign that was stopped by hand.
+    patch.campaign_stopped_at = isLastSequenceStep(template) ? now.toISOString() : null
+    patch.campaign_stop_reason = isLastSequenceStep(template) ? "completed" : null
+  }
+
+  const failures: string[] = []
+  const { error: patchError } = await supabase.from("outreach_contacts").update(patch).in("id", targetIds)
+  if (patchError) failures.push(`update: ${patchError.message}`)
+
+  // Status only moves forward. A company that replied, or is mid-integration,
+  // stays where it is when we email it again.
+  const isFirstEmail =
+    template?.id === CAMPAIGN_SEQUENCE[0].id || (!template && (body.aiStage ?? "first_contact") === "first_contact")
+  const { error: statusError } = await supabase
+    .from("outreach_contacts")
+    .update({ status: isFirstEmail ? "contacted" : "follow_up" })
+    .in("id", targetIds)
+    .in("status", ["pending", "contacted", "follow_up", "no_response"])
+  if (statusError) failures.push(`status: ${statusError.message}`)
+
+  const { error: logError } = await supabase.from("outreach_emails").insert(
+    targetIds.map((contactId) => ({
+      contact_id: contactId,
+      to_email: normalizeEmail(body.to!),
+      subject: body.subject,
+      template_id: template?.id ?? null,
+      ai_stage: template ? null : (body.aiStage ?? null),
+      resend_id: data?.id ?? null,
+    }))
+  )
+  if (logError) failures.push(`log: ${logError.message}`)
+
+  // The email is out either way; say so rather than inviting a resend.
+  if (failures.length > 0) {
+    console.error("[api/outreach/send] post-send bookkeeping", failures)
+    return NextResponse.json({
+      data: { id: data?.id ?? null, followUpDays },
+      error: null,
+      warning: "Sent, but the CRM row didn't fully update. Check its status and follow-up date.",
+    })
+  }
+
+  return NextResponse.json({ data: { id: data?.id ?? null, followUpDays }, error: null })
 }

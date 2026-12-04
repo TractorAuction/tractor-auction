@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 
+import { mapOutreachContact } from "@/lib/admin/queries"
 import { requireAdmin } from "@/lib/auth/require-admin"
 import { geocodeZip } from "@/lib/geo/zip"
 import {
@@ -17,6 +18,7 @@ import {
 import { runSource } from "@/lib/ingestion/run"
 import { mapListing } from "@/lib/listings/queries"
 import { patchListing, syncListings } from "@/lib/meilisearch/sync"
+import { campaignState, isLastSequenceStep } from "@/lib/outreach/campaign-templates"
 import { createAdminClient } from "@/lib/supabase/admin"
 import type { ListingDocument } from "@/lib/meilisearch/client"
 import type { AuctionSource } from "@/types"
@@ -303,6 +305,51 @@ export async function setOutreachStatus(formData: FormData) {
   if (status === "responded") payload.response_date = new Date().toISOString()
 
   await supabase.from("outreach_contacts").update(payload).eq("id", id)
+  revalidatePath("/admin/outreach")
+}
+
+/**
+ * Marks the next campaign step done without sending it, e.g. FOMO 1/2 for a
+ * company that turns out to be listed already. The step after it becomes due
+ * straight away. `step` must be the step that's actually next, so a stale
+ * tab can't skip twice.
+ */
+export async function skipCampaignStep(formData: FormData) {
+  const supabase = await admin()
+  const id = text(formData.get("id"))
+  const step = text(formData.get("step"))
+  if (!id || !step) return
+
+  const { data } = await supabase.from("outreach_contacts").select("*").eq("id", id).maybeSingle()
+  if (!data) return
+  const state = campaignState(mapOutreachContact(data as Record<string, unknown>))
+  if (state.kind !== "active" || state.next.id !== step) return
+
+  const now = new Date().toISOString()
+  const last = isLastSequenceStep(state.next)
+  await supabase
+    .from("outreach_contacts")
+    .update({
+      campaign_last_step: step,
+      follow_up_date: now,
+      campaign_stopped_at: last ? now : null,
+      campaign_stop_reason: last ? "completed" : null,
+    })
+    .eq("id", id)
+  revalidatePath("/admin/outreach")
+}
+
+/** Stops the campaign for one company. Sending any campaign step restarts it. */
+export async function stopCampaign(formData: FormData) {
+  const supabase = await admin()
+  const id = text(formData.get("id"))
+  if (!id) return
+
+  await supabase
+    .from("outreach_contacts")
+    .update({ campaign_stopped_at: new Date().toISOString(), campaign_stop_reason: "manual" })
+    .eq("id", id)
+    .is("campaign_stopped_at", null)
   revalidatePath("/admin/outreach")
 }
 

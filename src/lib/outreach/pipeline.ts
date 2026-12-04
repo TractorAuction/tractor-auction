@@ -1,3 +1,4 @@
+import { CAMPAIGN_SEQUENCE, campaignState } from "@/lib/outreach/campaign-templates"
 import type { OutreachContact } from "@/types"
 
 type Status = OutreachContact["status"]
@@ -52,17 +53,36 @@ export const TIERS = [
   { tier: 7, label: "International (Phase 2)" },
 ]
 
+/**
+ * A follow-up is due by date. Companies in the founding partner campaign are
+ * left out: their next email is a campaign step (see isCampaignDue), and an AI
+ * follow-up on top would double-email them.
+ */
 export function isFollowUpDue(contact: OutreachContact, now = new Date()) {
   return Boolean(
     contact.follow_up_date &&
       new Date(contact.follow_up_date) <= now &&
       stageGroupOf(contact.status) !== "closed" &&
-      contact.status !== "integrated"
+      contact.status !== "integrated" &&
+      campaignState(contact, now).kind !== "active"
   )
+}
+
+/** The next founding partner campaign email is due. */
+export function isCampaignDue(contact: OutreachContact, now = new Date()) {
+  const state = campaignState(contact, now)
+  return state.kind === "active" && state.due
 }
 
 /** One line telling the operator what to do with this company next. */
 export function nextStep(contact: OutreachContact, now = new Date()): { text: string; urgent: boolean } {
+  const campaign = campaignState(contact, now)
+  if (campaign.kind === "active") {
+    const step = `Day ${campaign.next.day} · ${campaign.next.name} (${campaign.stepNumber} of ${CAMPAIGN_SEQUENCE.length})`
+    return campaign.due
+      ? { text: `Campaign email due: ${step}`, urgent: true }
+      : { text: `Campaign next: ${step}`, urgent: false }
+  }
   if (isFollowUpDue(contact, now)) return { text: "Follow-up is due", urgent: true }
 
   switch (contact.status) {

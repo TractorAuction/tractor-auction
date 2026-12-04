@@ -122,7 +122,15 @@ export function OutreachRow({ contact }: { contact: OutreachContact }) {
         </div>
       </div>
 
-      {panel === "email" && <OutreachComposer contact={contact} onClose={() => setPanel(null)} />}
+      {panel === "email" && (
+        // Remounts when the campaign moves on (skip), so the composer never
+        // keeps a step loaded that is no longer next.
+        <OutreachComposer
+          key={`${contact.campaign_last_step ?? "none"}:${contact.campaign_stopped_at ?? ""}`}
+          contact={contact}
+          onClose={() => setPanel(null)}
+        />
+      )}
 
       {panel === "edit" && (
         <form

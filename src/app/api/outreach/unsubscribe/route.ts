@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 
-import { verifyOptOutToken } from "@/lib/outreach/opt-out"
+import { likeLiteral, verifyOptOutToken } from "@/lib/outreach/opt-out"
 import { createAdminClient } from "@/lib/supabase/admin"
 
 /**
@@ -59,11 +59,6 @@ export async function GET(request: Request) {
       `<input type="hidden" name="source" value="link"><button type="submit">Opt out</button></form>`,
     200
   )
-}
-
-/** Escapes LIKE wildcards so the address matches only itself. */
-function likeLiteral(value: string) {
-  return value.replace(/[\\%_]/g, (char) => `\\${char}`)
 }
 
 export async function POST(request: Request) {

@@ -143,6 +143,7 @@ export function OutreachBatch({
             to: draft.to.trim(),
             subject: draft.subject,
             body: draft.body,
+            aiStage: stageId,
             alsoContactIds: (covers.get(contact.id) ?? []).map((other) => other.id),
           }),
         })

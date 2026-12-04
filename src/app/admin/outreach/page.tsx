@@ -1,4 +1,4 @@
-import { BellRing, Download, Search, Send, X } from "lucide-react"
+import { BellRing, Download, Megaphone, Search, Send, X } from "lucide-react"
 import Link from "next/link"
 
 import { OutreachRow } from "@/components/admin/outreach-row"
@@ -7,6 +7,7 @@ import { getOutreachContacts } from "@/lib/admin/queries"
 import {
   STAGE_GROUPS,
   TIERS,
+  isCampaignDue,
   isFollowUpDue,
   stageGroupOf,
   type StageGroupId,
@@ -14,7 +15,7 @@ import {
 import { cn } from "@/lib/utils"
 import type { OutreachContact } from "@/types"
 
-type Filters = { stage?: StageGroupId; tier?: number; due?: boolean; q?: string }
+type Filters = { stage?: StageGroupId; tier?: number; due?: boolean; campaign?: boolean; q?: string }
 
 function value(params: Record<string, string | string[] | undefined>, key: string) {
   const raw = params[key]
@@ -29,6 +30,7 @@ function hrefWith(current: Filters, patch: Partial<Filters>) {
   if (next.stage) search.set("stage", next.stage)
   if (next.tier) search.set("tier", String(next.tier))
   if (next.due) search.set("due", "1")
+  if (next.campaign) search.set("campaign", "due")
   if (next.q) search.set("q", next.q)
   const query = search.toString()
   return query ? `/admin/outreach?${query}` : "/admin/outreach"
@@ -43,6 +45,7 @@ export default async function AdminOutreachPage(props: PageProps<"/admin/outreac
       : undefined,
     tier: Number(value(params, "tier")) || undefined,
     due: value(params, "due") === "1",
+    campaign: value(params, "campaign") === "due",
     q: value(params, "q"),
   }
 
@@ -57,6 +60,7 @@ export default async function AdminOutreachPage(props: PageProps<"/admin/outreac
   >
   for (const contact of all) stageCounts[stageGroupOf(contact.status)] += 1
   const dueCount = all.filter((contact) => isFollowUpDue(contact, now)).length
+  const campaignDueCount = all.filter((contact) => isCampaignDue(contact, now)).length
   const readyCount = all.filter((c) => c.status === "pending" && c.contact_email).length
   const missingEmail = all.filter((c) => c.status === "pending" && !c.contact_email).length
 
@@ -66,6 +70,7 @@ export default async function AdminOutreachPage(props: PageProps<"/admin/outreac
       (!filters.stage || stageGroupOf(contact.status) === filters.stage) &&
       (!filters.tier || contact.tier === filters.tier) &&
       (!filters.due || isFollowUpDue(contact, now)) &&
+      (!filters.campaign || isCampaignDue(contact, now)) &&
       (!query ||
         [contact.company_name, contact.contact_name, contact.contact_email, contact.website_url]
           .filter(Boolean)
@@ -79,7 +84,9 @@ export default async function AdminOutreachPage(props: PageProps<"/admin/outreac
     groups.set(key, [...(groups.get(key) ?? []), contact])
   }
 
-  const anyFilter = Boolean(filters.stage || filters.tier || filters.due || filters.q)
+  const anyFilter = Boolean(
+    filters.stage || filters.tier || filters.due || filters.campaign || filters.q
+  )
 
   return (
     <>
@@ -119,7 +126,7 @@ export default async function AdminOutreachPage(props: PageProps<"/admin/outreac
       </div>
 
       {/* Pipeline summary — each card is a filter */}
-      <nav aria-label="Pipeline stages" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+      <nav aria-label="Pipeline stages" className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
         {STAGE_GROUPS.map((group) => {
           const active = filters.stage === group.id
           return (
@@ -159,6 +166,24 @@ export default async function AdminOutreachPage(props: PageProps<"/admin/outreac
           </span>
           <span className="text-xs text-muted-foreground">Follow-ups due</span>
         </Link>
+        <Link
+          href={hrefWith(filters, { campaign: !filters.campaign })}
+          aria-current={filters.campaign ? "true" : undefined}
+          className={cn(
+            "flex flex-col gap-0.5 rounded-lg border px-3 py-2.5 transition-colors",
+            filters.campaign
+              ? "border-amber-500 bg-amber-500/15"
+              : campaignDueCount > 0
+                ? "border-amber-500/40 bg-amber-500/5 hover:bg-amber-500/10"
+                : "border-border bg-background hover:bg-muted/50"
+          )}
+        >
+          <span className="flex items-center gap-1.5 text-2xl font-semibold tabular-nums text-foreground">
+            {campaignDueCount}
+            {campaignDueCount > 0 && <Megaphone className="size-4 text-amber-600" />}
+          </span>
+          <span className="text-xs text-muted-foreground">Campaign emails due</span>
+        </Link>
       </nav>
 
       {/* Where to start */}
@@ -190,6 +215,7 @@ export default async function AdminOutreachPage(props: PageProps<"/admin/outreac
           {filters.stage && <input type="hidden" name="stage" value={filters.stage} />}
           {filters.tier && <input type="hidden" name="tier" value={filters.tier} />}
           {filters.due && <input type="hidden" name="due" value="1" />}
+          {filters.campaign && <input type="hidden" name="campaign" value="due" />}
           <div className="relative flex-1 sm:max-w-sm">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
             <input

@@ -26,6 +26,11 @@ export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase()
 }
 
+/** Escapes LIKE wildcards so an address in an ilike filter matches only itself. */
+export function likeLiteral(value: string) {
+  return value.replace(/[\\%_]/g, (char) => `\\${char}`)
+}
+
 function sign(email: string): string {
   return crypto.createHmac("sha256", secret()).update(PURPOSE + email).digest("base64url")
 }

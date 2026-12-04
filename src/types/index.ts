@@ -121,6 +121,10 @@ export type OutreachContact = {
   source_id?: string
   /** Set when this contact's address opted out; sending to it is refused. */
   opted_out_at?: string
+  /** Founding partner campaign: id of the last sequence step sent (or skipped). */
+  campaign_last_step?: string
+  campaign_stopped_at?: string
+  campaign_stop_reason?: "completed" | "manual"
   created_at: string
 }
 
