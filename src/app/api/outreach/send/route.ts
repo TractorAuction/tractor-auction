@@ -11,6 +11,7 @@ import {
   isSequenceStep,
 } from "@/lib/outreach/campaign-templates"
 import { renderOutreachEmail } from "@/lib/outreach/email-render"
+import { getListingPresence } from "@/lib/outreach/listing-presence"
 import { likeLiteral, normalizeEmail, optOutUrl } from "@/lib/outreach/opt-out"
 import { createAdminClient } from "@/lib/supabase/admin"
 
@@ -134,7 +135,7 @@ export async function POST(request: NextRequest) {
   // columns the campaign couldn't be advanced and the next step would repeat.
   const { data: current, error: currentError } = await supabase
     .from("outreach_contacts")
-    .select("status, campaign_last_step")
+    .select("status, campaign_last_step, company_name, website_url, source_id")
     .eq("id", body.contactId)
     .maybeSingle()
 
@@ -160,6 +161,33 @@ export async function POST(request: NextRequest) {
       { data: null, error: `${template.name} was already sent to this company. Not sent.` },
       { status: 409 }
     )
+  }
+
+  // FOMO 1/2 tell them they aren't listed. Checked again at send time; if the
+  // check can't run, the email doesn't go.
+  if (template?.requiresUnlisted) {
+    try {
+      const presence = await getListingPresence({
+        company_name: current.company_name as string,
+        website_url: (current.website_url as string | null) ?? undefined,
+        source_id: (current.source_id as string | null) ?? undefined,
+      })
+      if (presence.listed) {
+        return NextResponse.json(
+          {
+            data: null,
+            error: `${current.company_name} has ${presence.count} live listing${presence.count === 1 ? "" : "s"} on the site, so ${template.name} (which says they aren't listed) wasn't sent. Skip this step.`,
+          },
+          { status: 409 }
+        )
+      }
+    } catch (error) {
+      console.error("[api/outreach/send] listing check", error)
+      return NextResponse.json(
+        { data: null, error: `Couldn't confirm ${current.company_name} isn't listed, so ${template.name} wasn't sent.` },
+        { status: 500 }
+      )
+    }
   }
 
   // Two CRM rows can share one inbox (Ritchie Bros. owns IronPlanet and both

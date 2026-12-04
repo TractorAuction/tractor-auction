@@ -34,8 +34,11 @@ whose follow-up date has arrived). **Export CSV** downloads the whole list.
      drafts". The first name and company name are filled in for you. If the
      contact has no usable first name, `[First Name]` stays in and the email
      can't be sent until you replace it.
-     FOMO 1 and FOMO 2 say the company isn't listed on the site. Check first;
-     if they are listed, skip to the next step.
+     The composer checks whether the company already has live listings on
+     the site and says so ("Listed: 12 live listings" or "Not listed").
+     FOMO 1 and FOMO 2 say the company isn't listed, so they can't be sent
+     to a listed company: use **Skip this step**. Adding the company's
+     website under **Details** makes the check more reliable.
    - **AI draft**: pick the stage (First contact, Follow-up, Feed / API
      request, and so on) and click **Write draft**. Use this for the later
      stages, once a company has replied.

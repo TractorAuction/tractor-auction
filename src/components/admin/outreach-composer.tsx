@@ -13,7 +13,7 @@ import {
   X,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 
 import { skipCampaignStep, stopCampaign } from "@/app/admin/actions"
 import { Button } from "@/components/ui/button"
@@ -31,6 +31,7 @@ import {
   suggestedCampaignTemplate,
 } from "@/lib/outreach/campaign-templates"
 import { suggestedEmailStage } from "@/lib/outreach/pipeline"
+import type { ListingPresence } from "@/lib/outreach/listing-presence"
 import { OUTREACH_STAGES, findStage, resolveAngle } from "@/lib/outreach/templates"
 import { cn } from "@/lib/utils"
 import type { OutreachContact } from "@/types"
@@ -48,6 +49,39 @@ function pillClass(active: boolean) {
 }
 
 type Mode = "campaign" | "ai"
+
+type PresenceView = ListingPresence | "checking" | "error"
+
+const SIGNAL_TEXT = { source: "its feed", website: "its website", name: "its name" } as const
+
+/** "Listed: 12 live listings (matched by its website)" or "Not listed (checked …)". */
+function ListingStatus({ presence, companyName }: { presence: PresenceView; companyName: string }) {
+  if (presence === "checking") {
+    return (
+      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <Loader2 className="size-3 animate-spin" />
+        Checking whether {companyName} is listed on the site…
+      </p>
+    )
+  }
+  if (presence === "error") {
+    return <p className="text-xs text-destructive">Couldn&apos;t check whether {companyName} is listed.</p>
+  }
+  if (presence.listed) {
+    return (
+      <p className="text-xs font-medium text-primary">
+        Listed: {presence.count} live listing{presence.count === 1 ? "" : "s"} on the site (matched by{" "}
+        {presence.matchedBy.map((signal) => SIGNAL_TEXT[signal]).join(", ")}).
+      </p>
+    )
+  }
+  return (
+    <p className="text-xs text-muted-foreground">
+      Not listed on the site (checked by {presence.checked.map((signal) => SIGNAL_TEXT[signal]).join(", ")}
+      {presence.checked.length === 1 ? "; add their website in Details for a surer check" : ""}).
+    </p>
+  )
+}
 
 const STOPPED_TEXT = {
   manual: "Campaign stopped by hand. Sending any campaign email restarts it.",
@@ -147,6 +181,27 @@ export function OutreachComposer({
   const hasDraft = Boolean(subject || body)
   const unfilled = findUnfilledPlaceholder(subject, body)
   const optedOut = Boolean(contact.opted_out_at)
+
+  // Live listing check, for the "Listed / Not listed" line and FOMO 1/2.
+  const [presence, setPresence] = useState<PresenceView>("checking")
+  useEffect(() => {
+    let cancelled = false
+    fetch(`/api/outreach/listing-status?contactId=${encodeURIComponent(contact.id)}`)
+      .then((response) => response.json())
+      .then((payload) => {
+        if (!cancelled) setPresence(payload.error ? "error" : (payload.data as ListingPresence))
+      })
+      .catch(() => {
+        if (!cancelled) setPresence("error")
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [contact.id])
+  const listedState =
+    presence === "checking" || presence === "error" ? presence : presence.listed ? "listed" : "not_listed"
+  // The server enforces this too; here it just keeps the button honest.
+  const blockedByListing = Boolean(template?.requiresUnlisted && mode === "campaign" && listedState !== "not_listed")
   const followUpDays = mode === "campaign" && template ? daysUntilNextStep(template) : 7
 
   function clearDraft() {
@@ -341,11 +396,15 @@ export function OutreachComposer({
             <p className="text-xs text-muted-foreground">
               The client&apos;s wording, signed by Troy Dunn. Only the name and company are filled in.
             </p>
-            {template?.requiresUnlisted && (
+            <ListingStatus presence={presence} companyName={contact.company_name} />
+            {template?.requiresUnlisted && listedState !== "not_listed" && (
               <p className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400">
                 <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-                This email says {contact.company_name} isn&apos;t listed on TractorAuction.com. Check
-                the site first; if they have listings, skip to the next step.
+                {listedState === "listed"
+                  ? `${template.name} says ${contact.company_name} isn't listed, but they are. Skip this step.`
+                  : listedState === "checking"
+                    ? `${template.name} says ${contact.company_name} isn't listed. Checking the site…`
+                    : `${template.name} says ${contact.company_name} isn't listed, and the check failed. It can't be sent until the check works.`}
               </p>
             )}
           </>
@@ -446,6 +505,7 @@ export function OutreachComposer({
       {/* Step 4: send, with a confirmation step */}
       {hasDraft &&
         !optedOut &&
+        !blockedByListing &&
         (confirming ? (
           <div className="flex flex-col gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-foreground">

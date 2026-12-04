@@ -70,7 +70,7 @@ The current AI system prompt (`src/lib/outreach/generate-email.ts`) bans much of
 
 ## 4. Pre-send checks
 
-- [ ] **Listing status check:** count active listings linked to the company (`source_id` → listings). Show "Listed / Not listed" in the composer, and block FOMO 1/2 when the company is listed.
+- [x] **Listing status check** (`lib/outreach/listing-presence.ts`): counts active listings matched by source (linked, or same domain/name), by `original_url` on the company's domain, or by `auction_company` name. The composer shows "Listed / Not listed" and blocks FOMO 1/2 for listed companies; the send route re-checks and refuses if listed or if the check fails.
 - [ ] **Name check:** show the parsed first name and company name in the preview for confirmation.
 - [ ] **Founding spots check:** show the live remaining count in the outreach header.
 
