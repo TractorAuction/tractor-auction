@@ -76,6 +76,12 @@ export function isCampaignDue(contact: OutreachContact, now = new Date()) {
 
 /** One line telling the operator what to do with this company next. */
 export function nextStep(contact: OutreachContact, now = new Date()): { text: string; urgent: boolean } {
+  if (contact.email_problem === "bounced") {
+    return { text: "Email bounced: find a new address", urgent: true }
+  }
+  if (contact.email_problem === "complained") {
+    return { text: "Marked our email as spam: don't email again", urgent: false }
+  }
   const campaign = campaignState(contact, now)
   if (campaign.kind === "active") {
     const step = `Day ${campaign.next.day} · ${campaign.next.name} (${campaign.stepNumber} of ${CAMPAIGN_SEQUENCE.length})`

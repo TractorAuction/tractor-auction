@@ -99,7 +99,7 @@ export async function POST(request: NextRequest) {
   // closed: if the check can't run, nothing is sent.
   const { data: optOut, error: optOutError } = await supabase
     .from("outreach_opt_outs")
-    .select("opted_out_at")
+    .select("opted_out_at, method")
     .eq("email", normalizeEmail(body.to))
     .maybeSingle()
 
@@ -116,7 +116,15 @@ export async function POST(request: NextRequest) {
   }
   if (optOut) {
     return NextResponse.json(
-      { data: null, error: `${body.to} opted out of outreach email. Not sent.` },
+      {
+        data: null,
+        error:
+          optOut.method === "bounce"
+            ? `${body.to} bounced before (the address doesn't exist). Not sent.`
+            : optOut.method === "complaint"
+              ? `${body.to} marked our email as spam. Not sent.`
+              : `${body.to} opted out of outreach email. Not sent.`,
+      },
       { status: 409 }
     )
   }

@@ -87,6 +87,8 @@ function ListingStatus({ presence, companyName }: { presence: PresenceView; comp
 const STOPPED_TEXT = {
   manual: "Campaign stopped by hand. Sending any campaign email restarts it.",
   opted_out: "Campaign stopped: they opted out.",
+  bounced: "Campaign stopped: the email address bounced. Put a working address in Details to continue.",
+  complained: "Campaign stopped: they marked our email as spam.",
   status: "Campaign stopped: they replied or the company has moved on in the pipeline.",
 } as const
 
@@ -195,7 +197,8 @@ export function OutreachComposer({
   const stage = findStage(stageId)
   const hasDraft = Boolean(subject || body)
   const unfilled = findUnfilledPlaceholder(subject, body)
-  const optedOut = Boolean(contact.opted_out_at)
+  // Opted out, hard-bounced or complained: the server refuses this address either way.
+  const optedOut = Boolean(contact.opted_out_at || contact.email_problem)
 
   // Live listing check, for the "Listed / Not listed" line and FOMO 1/2.
   const [presence, setPresence] = useState<PresenceView>("checking")
@@ -354,7 +357,12 @@ export function OutreachComposer({
       {optedOut && (
         <p className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-foreground">
           <Ban className="mt-0.5 size-4 shrink-0 text-destructive" />
-          {contact.contact_email ?? "This address"} opted out of outreach email. Sending to it is blocked.
+          {contact.contact_email ?? "This address"}{" "}
+          {contact.opted_out_at
+            ? "opted out of outreach email. Sending to it is blocked."
+            : contact.email_problem === "bounced"
+              ? "bounced (it doesn't exist). Put a working address in Details to email this company again."
+              : "marked our email as spam. Sending to it is blocked."}
         </p>
       )}
 

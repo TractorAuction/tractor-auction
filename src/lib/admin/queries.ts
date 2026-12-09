@@ -281,6 +281,8 @@ export function mapOutreachContact(row: Row): OutreachContact {
     campaign_last_step: optional<string>(row.campaign_last_step),
     campaign_stopped_at: optional<string>(row.campaign_stopped_at),
     campaign_stop_reason: optional<OutreachContact["campaign_stop_reason"]>(row.campaign_stop_reason),
+    email_problem: optional<OutreachContact["email_problem"]>(row.email_problem),
+    email_problem_at: optional<string>(row.email_problem_at),
     created_at: row.created_at as string,
   }
 }

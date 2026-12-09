@@ -322,6 +322,21 @@ export async function updateOutreachContact(formData: FormData) {
     if (status === "responded") payload.response_date = now
   }
 
+  // A new address clears a bounce/complaint flag that belonged to the old one.
+  // The old address stays on the blocklist; a new one that's also listed is
+  // still refused at send time.
+  const { data: before } = await supabase
+    .from("outreach_contacts")
+    .select("contact_email")
+    .eq("id", id)
+    .maybeSingle()
+  const oldEmail = ((before?.contact_email as string | null) ?? "").trim().toLowerCase()
+  const newEmail = (payload.contact_email as string | null)?.toLowerCase() ?? ""
+  if (newEmail && newEmail !== oldEmail) {
+    payload.email_problem = null
+    payload.email_problem_at = null
+  }
+
   await supabase.from("outreach_contacts").update(payload).eq("id", id)
   revalidatePath("/admin/outreach")
 }

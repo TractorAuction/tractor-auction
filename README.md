@@ -57,6 +57,7 @@ OUTREACH_FROM_EMAIL=partnerships@tractorauction.com
 OUTREACH_REPLY_TO=                # inbox replies go to; required until the domain has MX records
 OUTREACH_FROM_NAME=Troy Dunn      # sender name shown in the inbox
 OUTREACH_POSTAL_ADDRESS=          # business mailing address for the email footer (CAN-SPAM)
+RESEND_WEBHOOK_SECRET=            # Resend → Webhooks signing secret (whsec_…), for bounces/complaints
 
 # Ingestion — any long random string; `openssl rand -hex 32`
 CRON_SECRET=

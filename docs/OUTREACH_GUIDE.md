@@ -95,6 +95,12 @@ Every email goes out with the TractorAuction.com logo at the top and an
 **Opted out** badge and any further email to that address is refused, for
 every company that shares it.
 
+The same happens automatically when an email **bounces** (the address doesn't
+exist) or the recipient **marks it as spam**: the row shows **Email bounced**
+or **Marked as spam** and the campaign stops. For a bounce, find the right
+address and save it under **Details**, and the company can be emailed again.
+Never re-add an address that was marked as spam.
+
 Safety check: if the same email address was already contacted in the last 30 days
 (for example Ritchie Bros. and IronPlanet share one contact), the send is blocked
 with a message explaining why.
@@ -125,15 +131,16 @@ source is connected by configuration, without a site rebuild.
 
 ## 5. Before the first send
 
-**tractorauction.com cannot receive email yet.** The domain has no mail (MX)
-records, so a reply to partnerships@tractorauction.com would bounce. Before
-sending, do one of these:
+Campaign emails go out from **Troy Dunn &lt;partnerships@tractorauction.com&gt;**,
+and replies come back to the same address. The domain has a mail (MX) record
+as of 2026-12-05. Before the first real send:
 
-- Set up a mailbox for the domain (Google Workspace, Microsoft 365, Zoho, or
-  GoDaddy email, since GoDaddy hosts the DNS), or a free forwarding service such
-  as ImprovMX, so partnerships@tractorauction.com forwards to your inbox.
-- Or tell the developer which inbox should receive replies, and it will be set as
-  the reply-to address (`OUTREACH_REPLY_TO`) on every outreach email.
+1. From a personal email account, send a message to
+   partnerships@tractorauction.com and confirm it arrives where someone reads it.
+2. Make sure the email footer has the business postal address
+   (`OUTREACH_POSTAL_ADDRESS`). US anti-spam law requires one.
+3. Send one campaign email to yourself and check the logo, the wording and the
+   opt-out link.
 
 ## 6. Good practice
 

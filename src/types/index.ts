@@ -128,6 +128,9 @@ export type OutreachContact = {
   campaign_last_step?: string
   campaign_stopped_at?: string
   campaign_stop_reason?: "completed" | "manual"
+  /** Set by the Resend webhook: the address hard-bounced or reported spam. */
+  email_problem?: "bounced" | "complained"
+  email_problem_at?: string
   created_at: string
 }
 

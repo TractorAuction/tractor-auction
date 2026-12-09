@@ -275,7 +275,7 @@ export type CampaignState =
       due: boolean
     }
   | { kind: "completed" }
-  | { kind: "stopped"; reason: "manual" | "opted_out" | "status" }
+  | { kind: "stopped"; reason: "manual" | "opted_out" | "bounced" | "complained" | "status" }
 
 /**
  * Where a company is in the founding partner campaign. Derived, not stored:
@@ -285,12 +285,19 @@ export type CampaignState =
 export function campaignState(
   contact: Pick<
     OutreachContact,
-    "status" | "follow_up_date" | "opted_out_at" | "campaign_last_step" | "campaign_stopped_at" | "campaign_stop_reason"
+    | "status"
+    | "follow_up_date"
+    | "opted_out_at"
+    | "email_problem"
+    | "campaign_last_step"
+    | "campaign_stopped_at"
+    | "campaign_stop_reason"
   >,
   now = new Date()
 ): CampaignState {
   if (!contact.campaign_last_step) return { kind: "not_started" }
   if (contact.opted_out_at) return { kind: "stopped", reason: "opted_out" }
+  if (contact.email_problem) return { kind: "stopped", reason: contact.email_problem }
   if (contact.campaign_stop_reason === "completed") return { kind: "completed" }
   if (contact.campaign_stopped_at) return { kind: "stopped", reason: "manual" }
   if (!WAITING_STATUSES.includes(contact.status)) return { kind: "stopped", reason: "status" }

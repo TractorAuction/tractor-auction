@@ -30,13 +30,15 @@ Each task below is checked against what the outreach agent does today
 
 The current AI system prompt (`src/lib/outreach/generate-email.ts`) bans much of the new copy. These points need a decision before any build work:
 
-- [ ] **First person vs. "we".** The prompt requires "we" and the sign-off "The TractorAuction.com Partnership Team". The new copy uses "I" and signs off as Troy Dunn.
-- [ ] **Allowed claims.** The prompt bans "qualified buyers", superlatives, results promises and any commercial term besides free listing. The new copy uses "qualified buyers" (Revised 1), "world's leading" (Revised 1, FOMO 3), "FREE LEADS FOREVER", "Zero commissions" and "Featured Listings".
-- [ ] **"AI-powered search engine".** Search runs on Meilisearch keyword search with filters, not AI. Ask the client to approve the wording or soften it, for example "smart search".
+- [x] **First person vs. "we".** Resolved: campaign emails are fixed templates in Troy's voice; the AI drafter keeps its own rules for later stages.
+- [x] **Allowed claims.** Resolved for the campaign: the client's copy is sent as written.
+- [x] **"AI-powered search engine" / "world's leading".** Client decision (2026-12-05): keep the wording.
 - [ ] **"Could be discovering your competitors' auctions instead" (FOMO 1/2).** The client's own note says to avoid loss claims that aren't backed up. Ask whether this line can stay.
 - [ ] **AI drafting vs. fixed templates.** Should the new emails go out word for word (with merge fields), or should Haiku still rewrite each one? **Recommendation:** use fixed templates for this campaign and keep the AI drafter for the older stages (API request, integration follow-up).
 - [ ] **"Forever" and featured terms.** Get written terms for FREE LEADS FOREVER and the 3 free Featured months (start date, which listings qualify) so the platform can honour them.
-- [ ] **Sender mailbox.** The From name should be Troy Dunn. Confirm the address (for example `troy@tractorauction.com`) and that replies reach a real inbox. The domain still has no MX records (see OUTREACH_GUIDE.md §5).
+- [x] **Sender mailbox.** Client decision (2026-12-05): send from and receive replies at `partnerships@tractorauction.com`, From name "Troy Dunn". The domain now has an MX record (`inbound-smtp.us-east-1.amazonaws.com`, checked 2026-12-05). Still to do: send a test email to that address and confirm it reaches a person.
+- [x] **Postal address.** Received from the client 2026-12-09. Goes in `OUTREACH_POSTAL_ADDRESS` (Vercel env), not in the repo.
+- [x] **Reply inbox.** The client confirmed on 2026-12-09 that partnerships@tractorauction.com receives mail (fixed at GoDaddy).
 
 ---
 
@@ -66,7 +68,7 @@ The current AI system prompt (`src/lib/outreach/generate-email.ts`) bans much of
 - [x] Stop the sequence when the status moves to replied, declined or any later stage. This is derived from the status, so updating the row is enough. "Stop campaign" in the composer stops it by hand.
 - [x] Opt-out endpoint, `/api/outreach/unsubscribe`, with a signed token, copying the pattern in `api/alerts/unsubscribe`. It sets a new `opted_out` status or flag and stops the sequence.
 - [ ] Optional: detect replies automatically with a Resend inbound webhook. This needs the MX/inbox decision.
-- [ ] Stop on hard bounces and spam complaints with a Resend webhook. Mark the contact and stop.
+- [x] Stop on hard bounces and spam complaints: `/api/webhooks/resend` (signature-verified) adds the address to the blocklist, flags every company at it (`email_problem`, migration 0015) and stops their campaign. Temporary bounces are ignored. A new contact email clears the flag. **Setup:** create the webhook in Resend and set `RESEND_WEBHOOK_SECRET`.
 
 ## 4. Pre-send checks
 
