@@ -132,7 +132,7 @@ export default async function AdminOutreachPage(props: PageProps<"/admin/outreac
             nativeButton={false}
             render={
               <Link
-                href={`/admin/outreach/batch?type=${readyCount === 0 && dueCount > 0 ? "follow_up" : "first_contact"}`}
+                href={`/admin/outreach/batch?type=${readyCount === 0 && campaignDueCount === 0 && dueCount > 0 ? "follow_up" : "campaign"}`}
               />
             }
           >
@@ -217,7 +217,7 @@ export default async function AdminOutreachPage(props: PageProps<"/admin/outreac
         <p className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-sm text-muted-foreground">
           {readyCount > 0 ? (
             <Link
-              href="/admin/outreach/batch?type=first_contact"
+              href="/admin/outreach/batch?type=campaign"
               className="font-medium text-primary hover:underline"
             >
               {readyCount} ready to email

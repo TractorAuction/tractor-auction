@@ -1,12 +1,24 @@
 "use client"
 
-import { AlertCircle, CheckCircle2, Loader2, RotateCcw, Send, Sparkles } from "lucide-react"
+import {
+  AlertCircle,
+  CheckCircle2,
+  FileText,
+  Loader2,
+  RotateCcw,
+  Send,
+  SkipForward,
+  Sparkles,
+} from "lucide-react"
 import Link from "next/link"
 import { useMemo, useState } from "react"
 
 import { Badge } from "@/components/admin/data-table"
 import { Button } from "@/components/ui/button"
+import { skipCampaignStep } from "@/app/admin/actions"
+import { findCampaignTemplate } from "@/lib/outreach/campaign-templates"
 import { STATUS_META } from "@/lib/outreach/pipeline"
+import { campaignDraft } from "@/lib/outreach/subject-tests"
 import { findStage } from "@/lib/outreach/templates"
 import { cn } from "@/lib/utils"
 import type { OutreachContact } from "@/types"
@@ -19,6 +31,9 @@ type ItemState =
   | { phase: "sending" }
   | { phase: "sent" }
   | { phase: "send_error"; error: string }
+  /** Campaign FOMO step for a company that is already listed. */
+  | { phase: "listed"; count: number }
+  | { phase: "skipped" }
 
 type Draft = { to: string; subject: string; body: string; approved: boolean }
 
@@ -41,21 +56,32 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 export function OutreachBatch({
   stageId,
   contacts,
+  campaignSteps,
+  subjectTestId,
 }: {
+  /** An AI stage id, or "campaign" for the founding partner campaign. */
   stageId: string
   contacts: OutreachContact[]
+  /** Campaign batches only: the step (template id) each company is due. */
+  campaignSteps?: Record<string, string>
+  subjectTestId?: string | null
 }) {
-  const stage = findStage(stageId)
+  const isCampaign = Boolean(campaignSteps)
+  const stage = isCampaign ? undefined : findStage(stageId)
+  const typeName = isCampaign ? "founding partner campaign" : stage?.name
+  const stepOf = (contact: OutreachContact) =>
+    campaignSteps ? findCampaignTemplate(campaignSteps[contact.id]) : undefined
 
   // Two rows can share one inbox (Ritchie Bros. and IronPlanet). Only the
   // first row for an address is offered; the rest are shown but locked.
-  // The first row's email names the others and advances them too.
+  // The first row's email names the others and advances them too. In a
+  // campaign batch only rows due the same step share an email.
   const { sharedWith, covers } = useMemo(() => {
     const firstByEmail = new Map<string, OutreachContact>()
     const shared = new Map<string, string>()
     const covered = new Map<string, OutreachContact[]>()
     for (const contact of contacts) {
-      const key = contact.contact_email!.trim().toLowerCase()
+      const key = `${contact.contact_email!.trim().toLowerCase()}|${campaignSteps?.[contact.id] ?? ""}`
       const first = firstByEmail.get(key)
       if (first) {
         shared.set(contact.id, first.company_name)
@@ -65,10 +91,14 @@ export function OutreachBatch({
       }
     }
     return { sharedWith: shared, covers: covered }
-  }, [contacts])
+  }, [contacts, campaignSteps])
 
+  // The founding partner offer is written for auction companies. Government,
+  // software, marketplace and international rows (Tier 4+) start unticked.
+  const defaultOn = (contact: OutreachContact) =>
+    !sharedWith.has(contact.id) && (!isCampaign || !contact.tier || contact.tier <= 3)
   const [selected, setSelected] = useState<Set<string>>(
-    () => new Set(contacts.filter((c) => !sharedWith.has(c.id)).map((c) => c.id))
+    () => new Set(contacts.filter(defaultOn).map((c) => c.id))
   )
   const [states, setStates] = useState<Record<string, ItemState>>({})
   const [drafts, setDrafts] = useState<Record<string, Draft>>({})
@@ -88,8 +118,59 @@ export function OutreachBatch({
   const sentCount = chosen.filter((c) => states[c.id]?.phase === "sent").length
   const failedSends = chosen.filter((c) => states[c.id]?.phase === "send_error")
 
+  /** Campaign: the fixed template, after a listing check for FOMO steps. */
+  async function prepareCampaignEmail(contact: OutreachContact) {
+    const template = stepOf(contact)
+    if (!template) throw new Error("No campaign step for this company")
+
+    if (template.requiresUnlisted) {
+      const response = await fetch(
+        `/api/outreach/listing-status?contactId=${encodeURIComponent(contact.id)}`
+      )
+      const payload = await response.json()
+      if (payload.error) throw new Error(`Couldn't check whether they're listed: ${payload.error}`)
+      if (payload.data.listed) {
+        setState(contact.id, { phase: "listed", count: payload.data.count })
+        return
+      }
+    }
+
+    // A shared inbox gets one email naming every company it covers.
+    const others = (covers.get(contact.id) ?? []).map((other) => other.company_name)
+    const named = others.length > 0
+      ? { ...contact, company_name: [contact.company_name, ...others].join(" and ") }
+      : contact
+    const email = campaignDraft(template, named, subjectTestId)
+    setDrafts((current) => ({
+      ...current,
+      [contact.id]: { to: contact.contact_email ?? "", subject: email.subject, body: email.body, approved: true },
+    }))
+    setState(contact.id, { phase: "drafted" })
+  }
+
+  async function skipStep(contact: OutreachContact) {
+    const template = stepOf(contact)
+    if (!template) return
+    const form = new FormData()
+    form.set("id", contact.id)
+    form.set("step", template.id)
+    await skipCampaignStep(form)
+    setState(contact.id, { phase: "skipped" })
+  }
+
   async function draftOne(contact: OutreachContact) {
     setState(contact.id, { phase: "drafting" })
+    if (isCampaign) {
+      try {
+        await prepareCampaignEmail(contact)
+      } catch (cause) {
+        setState(contact.id, {
+          phase: "draft_error",
+          error: cause instanceof Error ? cause.message : "Failed to prepare",
+        })
+      }
+      return
+    }
     try {
       const response = await fetch("/api/outreach/preview", {
         method: "POST",
@@ -143,7 +224,7 @@ export function OutreachBatch({
             to: draft.to.trim(),
             subject: draft.subject,
             body: draft.body,
-            aiStage: stageId,
+            ...(isCampaign ? { templateId: stepOf(contact)?.id } : { aiStage: stageId }),
             alsoContactIds: (covers.get(contact.id) ?? []).map((other) => other.id),
           }),
         })
@@ -164,9 +245,11 @@ export function OutreachBatch({
   if (contacts.length === 0) {
     return (
       <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border py-12 text-center text-sm text-muted-foreground">
-        No companies need a &ldquo;{stage?.name}&rdquo; email right now.
+        No companies need a &ldquo;{typeName}&rdquo; email right now.
         <span className="text-xs">
-          {stageId === "first_contact"
+          {isCampaign
+            ? "Companies show up here when they have a contact email and haven't been emailed (Day 1), or when their next campaign email is due."
+            : stageId === "first_contact"
             ? "Companies show up here once they have a contact email and haven't been emailed."
             : stageId === "follow_up"
               ? "Companies show up here when their follow-up date arrives."
@@ -187,8 +270,18 @@ export function OutreachBatch({
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-foreground">
-            <span className="font-semibold">Step 1 of 3.</span> Choose who gets a &ldquo;
-            {stage?.name}&rdquo; email. {stage?.description}
+            <span className="font-semibold">Step 1 of 3.</span>{" "}
+            {isCampaign ? (
+              <>
+                Choose who gets their campaign email. Each company gets the step it&apos;s due.
+                Tier 4+ (government, software, marketplaces, international) start unticked: the
+                founding partner offer is written for auction companies.
+              </>
+            ) : (
+              <>
+                Choose who gets a &ldquo;{stage?.name}&rdquo; email. {stage?.description}
+              </>
+            )}
           </p>
           <button
             type="button"
@@ -236,6 +329,11 @@ export function OutreachBatch({
                         ` · also covers ${covers.get(contact.id)!.map((o) => o.company_name).join(", ")}`}
                     </span>
                   </div>
+                  {isCampaign && stepOf(contact) && (
+                    <span className="text-xs font-medium whitespace-nowrap text-foreground">
+                      Day {stepOf(contact)!.day} · {stepOf(contact)!.name}
+                    </span>
+                  )}
                   <Badge tone={STATUS_META[contact.status].tone}>
                     {STATUS_META[contact.status].label}
                   </Badge>
@@ -247,8 +345,9 @@ export function OutreachBatch({
 
         <div className="flex items-center gap-3">
           <Button onClick={draftAll} disabled={selected.size === 0}>
-            <Sparkles />
-            Write {selected.size} draft{selected.size === 1 ? "" : "s"}
+            {isCampaign ? <FileText /> : <Sparkles />}
+            {isCampaign ? "Prepare" : "Write"} {selected.size} {isCampaign ? "email" : "draft"}
+            {selected.size === 1 ? "" : "s"}
           </Button>
           <span className="text-xs text-muted-foreground">Nothing is sent at this step.</span>
         </div>
@@ -359,6 +458,11 @@ export function OutreachBatch({
                       + {covers.get(contact.id)!.map((o) => o.company_name).join(", ")}
                     </span>
                   )}
+                  {isCampaign && stepOf(contact) && (
+                    <span className="ml-2 text-xs font-normal text-muted-foreground">
+                      Day {stepOf(contact)!.day} · {stepOf(contact)!.name}
+                    </span>
+                  )}
                 </span>
                 <span className="flex items-center gap-1.5 text-xs">
                   {state.phase === "drafting" && (
@@ -369,7 +473,13 @@ export function OutreachBatch({
                   )}
                   {sent && (
                     <span className="flex items-center gap-1 font-medium text-primary">
-                      <CheckCircle2 className="size-3.5" /> Sent · marked contacted
+                      <CheckCircle2 className="size-3.5" />{" "}
+                      {isCampaign ? "Sent · next step scheduled" : "Sent · marked contacted"}
+                    </span>
+                  )}
+                  {state.phase === "skipped" && (
+                    <span className="flex items-center gap-1 font-medium text-muted-foreground">
+                      <SkipForward className="size-3.5" /> Skipped · next step is due now
                     </span>
                   )}
                   {draft && !sent && !locked && step !== "confirm" && (
@@ -393,6 +503,18 @@ export function OutreachBatch({
                   <Button size="xs" variant="outline" onClick={() => draftOne(contact)}>
                     <RotateCcw /> Try again
                   </Button>
+                </div>
+              )}
+              {state.phase === "listed" && (
+                <div className="flex flex-wrap items-center gap-2 text-sm text-foreground">
+                  <AlertCircle className="size-4 text-amber-600" />
+                  Already listed ({state.count} live listing{state.count === 1 ? "" : "s"}), and{" "}
+                  {stepOf(contact)?.name} says they aren&apos;t. Not sent.
+                  {!locked && (
+                    <Button size="xs" variant="outline" onClick={() => skipStep(contact)}>
+                      <SkipForward /> Skip this step
+                    </Button>
+                  )}
                 </div>
               )}
               {state.phase === "send_error" && (
@@ -426,7 +548,7 @@ export function OutreachBatch({
                   {step === "review" && (
                     <div>
                       <Button size="xs" variant="ghost" onClick={() => draftOne(contact)}>
-                        <RotateCcw /> Rewrite this draft
+                        <RotateCcw /> {isCampaign ? "Reset to the template" : "Rewrite this draft"}
                       </Button>
                     </div>
                   )}

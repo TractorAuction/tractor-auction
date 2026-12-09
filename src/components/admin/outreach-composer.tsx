@@ -27,12 +27,11 @@ import {
   findUnfilledPlaceholder,
   isLastSequenceStep,
   isSequenceStep,
-  mergeCampaignTemplate,
   suggestedCampaignTemplate,
 } from "@/lib/outreach/campaign-templates"
 import { suggestedEmailStage } from "@/lib/outreach/pipeline"
 import type { ListingPresence } from "@/lib/outreach/listing-presence"
-import { assignArm, findSubjectTest, subjectForArm } from "@/lib/outreach/subject-tests"
+import { assignArm, campaignDraft, findSubjectTest } from "@/lib/outreach/subject-tests"
 import { OUTREACH_STAGES, findStage, resolveAngle } from "@/lib/outreach/templates"
 import { cn } from "@/lib/utils"
 import type { OutreachContact } from "@/types"
@@ -158,15 +157,7 @@ export function OutreachComposer({
   const router = useRouter()
   const subjectTest = findSubjectTest(subjectTestId)
 
-  /** A campaign email for this company, with its test-arm subject if one applies. */
-  function draftFor(next: CampaignTemplate) {
-    const merged = mergeCampaignTemplate(next, contact)
-    if (subjectTest && subjectTest.templateId === next.id) {
-      const arm = assignArm(contact.id, subjectTest.id)
-      return { ...merged, subject: subjectForArm(subjectTest, arm, contact) }
-    }
-    return merged
-  }
+  const draftFor = (next: CampaignTemplate) => campaignDraft(next, contact, subjectTestId)
   const aiStage = suggestedEmailStage(contact.status)
   const campaign = campaignState(contact)
   const campaignFits =

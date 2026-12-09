@@ -60,8 +60,9 @@ The current AI system prompt (`src/lib/outreach/generate-email.ts`) bans much of
 - [x] Schedule steps for Days 1, 4, 8, 14 and 21: each send sets the next due date by the campaign's gaps (3, 4, 6, 7 days), computed on the server.
 - [x] Skip rule (manual for now): "Skip this step" in the composer. Automatic skipping waits on the listing check in §4.
 - [x] Manual flow: a "Campaign emails due" card filters the queue, and each email is still reviewed before sending. No auto-send cron.
-- [ ] Shared inboxes: the 30-day guard still blocks a campaign step to an inbox another company already got an email at. Campaign steps for shared inboxes need the batch flow or a combined email.
-- [ ] Batch: the AI "First contact" batch still lists pending companies, so it competes with campaign Day 1. Decide whether to hide it while the campaign runs.
+- [x] Campaign batch send: the batch page's "Founding partner campaign" tab (the default) lists every company due Day 1 or its next step, prepares the template emails instantly (with the subject test applied), checks listing status for FOMO steps and offers Skip, and sends with one confirmation.
+- [x] Shared inboxes: in the campaign batch, companies at one address and due the same step get one email naming all of them, and all advance together.
+- [x] AI batch overlap: not a real conflict. Whichever first email is sent moves the company out of "pending", so it drops out of the other list; campaign companies were already excluded from AI follow-ups. Opted-out, bounced and complained addresses are now excluded from every batch tab.
 
 ## 3. Stop conditions
 

@@ -1,4 +1,8 @@
-import { findCampaignTemplate, mergeCampaignTemplate } from "@/lib/outreach/campaign-templates"
+import {
+  type CampaignTemplate,
+  findCampaignTemplate,
+  mergeCampaignTemplate,
+} from "@/lib/outreach/campaign-templates"
 import type { OutreachContact } from "@/types"
 
 /**
@@ -68,6 +72,24 @@ export function subjectForArm(
   if (!template) return test.subject
   const subject = arm === "control" ? template.subject : test.subject
   return mergeCampaignTemplate({ ...template, subject }, contact).subject
+}
+
+/**
+ * A campaign email for one company, exactly as the composer and the batch
+ * both build it: merged template, with the company's subject-test subject
+ * when a test is running on that template.
+ */
+export function campaignDraft(
+  template: CampaignTemplate,
+  contact: Pick<OutreachContact, "id" | "company_name" | "contact_name">,
+  subjectTestId?: string | null
+) {
+  const merged = mergeCampaignTemplate(template, contact)
+  const test = findSubjectTest(subjectTestId)
+  if (test && test.templateId === template.id) {
+    return { ...merged, subject: subjectForArm(test, assignArm(contact.id, test.id), contact) }
+  }
+  return merged
 }
 
 /** Statuses that mean the company wrote back (a "no" is still a reply). */

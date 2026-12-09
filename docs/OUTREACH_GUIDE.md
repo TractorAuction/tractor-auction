@@ -53,6 +53,18 @@ status.
 
 ### Running the founding partner campaign
 
+**Fastest way: Batch email.** Click **Batch email** on the outreach page (the
+**Founding partner campaign** tab opens first). It lists every company due a
+campaign email: Day 1 for companies never emailed, and the next step for
+companies whose next email is due. Each row shows its step. Tick who to send
+to (Tier 4+ start unticked, since the offer is written for auction companies),
+click **Prepare**, read the emails, then **Send** with one confirmation. Do
+this once a day and the whole campaign runs on schedule. Companies that share
+one inbox get one email naming all of them. A company that turns out to be
+listed gets **Skip this step** instead of FOMO 1/2.
+
+One at a time works too:
+
 1. Send **Day 1** to a company. That starts the campaign for them.
 2. Each send schedules the next email: 3, 4, 6 and 7 days later. The row says
    what's next ("Campaign next: Day 4 · FOMO 2").
