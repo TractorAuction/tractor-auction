@@ -2,7 +2,7 @@ import { setFoundingPartner, setSourceStatus, syncSourceNow, upsertSource } from
 import { Badge, DataTable } from "@/components/admin/data-table"
 import { Button } from "@/components/ui/button"
 import { getAdminSources } from "@/lib/admin/queries"
-import { formatDateTime } from "@/lib/format"
+import { formatDate, formatDateTime } from "@/lib/format"
 import { FOUNDING_PARTNER_LIMIT } from "@/lib/outreach/campaign-templates"
 import type { AuctionSource } from "@/types"
 
@@ -249,6 +249,13 @@ export default async function AdminSourcesPage(props: PageProps<"/admin/sources"
                 <Badge tone={statusTones[row.status]}>{row.status}</Badge>
                 {row.is_featured && <Badge tone="success">Featured</Badge>}
                 {row.is_founding_partner && <Badge tone="success">Founding partner</Badge>}
+                {row.is_founding_partner && row.featured_until && (
+                  <Badge tone={new Date(row.featured_until) > new Date() ? "success" : "neutral"}>
+                    {new Date(row.featured_until) > new Date()
+                      ? `Free Featured until ${formatDate(row.featured_until)}`
+                      : `Free Featured ended ${formatDate(row.featured_until)}`}
+                  </Badge>
+                )}
               </div>
             ),
           },

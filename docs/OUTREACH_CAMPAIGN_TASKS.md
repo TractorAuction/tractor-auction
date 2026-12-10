@@ -82,7 +82,7 @@ The current AI system prompt (`src/lib/outreach/generate-email.ts`) bans much of
 - [x] `is_founding_partner` and `founding_partner_since` on `auction_sources` (migration 0013), with a "Make / Remove founding partner" button on Admin → Sources.
 - [x] Spots remaining = 25 − the number of founding partners, shown on Sources and Outreach. A merge field for the count is still open: only add it if the client wants live counts in the copy.
 - [x] Cap of 25 enforced by a database trigger, which serialises concurrent grants; the UI disables the button when the spots are full.
-- [ ] **3 months of free Featured:** when a source becomes a founding partner, create a `sponsored_placements` row (`featured_source` or `featured_listing`) with `end_date` 3 months out. Make sure expired placements stop showing.
+- [x] **3 months of free Featured** (migration 0016, `lib/listings/founding-featured.ts`): granting a founding spot sets `auction_sources.featured_until` to 3 months out (in the same trigger as the cap). All of that source's active listings are featured, including new ones from each feed sync, and un-featured when the window ends or the spot is removed. Only listings this perk featured are un-featured (`featured_via_founding`). Applied on grant/remove, after every feed sync, and daily from the ingest cron. **Defaults, pending client confirmation:** starts on the day they join, covers all listings, shown where Featured already shows (top of search, homepage featured, badge).
 - [ ] Update the partner landing page (`src/app/partner/page.tsx`) to the founding-partner offer and the "Google of Tractor Auctions" line, if the client approves.
 
 ## 6. Subject line A/B test

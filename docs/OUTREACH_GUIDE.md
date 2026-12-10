@@ -99,6 +99,12 @@ left. That live number is the only one to quote to a company. When a company
 accepts, open **Admin → Sources**, find their source (add it first if needed)
 and click **Make founding partner**. The site won't allow more than 25.
 
+That also starts their **3 months of free Featured Listings**: every live
+listing they have gets the Featured badge and the top-of-search spot,
+including listings added later. The Sources page shows "Free Featured until
+<date>". When the 3 months are up it switches off by itself. Listings you
+featured by hand are never switched off by this.
+
 Companies in the campaign don't show under **Follow-ups due**, so they can't
 get an AI follow-up on top of a campaign email.
 

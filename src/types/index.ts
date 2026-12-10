@@ -21,6 +21,8 @@ export type AuctionSource = {
   /** One of the first 25 Founding Auction Partners (capped in the database). */
   is_founding_partner?: boolean
   founding_partner_since?: string
+  /** End of the founding partner's free Featured Listings window. */
+  featured_until?: string
   last_synced_at?: string
   created_at: string
   /**

@@ -1,4 +1,5 @@
 import { mapListing } from "@/lib/listings/queries"
+import { syncFoundingFeatured } from "@/lib/listings/founding-featured"
 import { syncListings } from "@/lib/meilisearch/sync"
 import { createAdminClient } from "@/lib/supabase/admin"
 import type { AuctionSource } from "@/types"
@@ -161,6 +162,15 @@ export async function runSource(
     }
 
     const written = await upsertListings(supabase, source.id, unique, runId!)
+
+    // A founding partner's new listings are featured during their free
+    // window. Applied before the index sync below, which re-reads these rows,
+    // so the index gets the flag in the same pass. Never fails the run.
+    try {
+      await syncFoundingFeatured({ sourceId: source.id })
+    } catch (error) {
+      console.error("[ingestion] founding featured:", error instanceof Error ? error.message : error)
+    }
 
     // Best-effort: the search index is additive. A Meilisearch hiccup must not
     // fail an ingestion run whose actual job — getting rows into Postgres — has

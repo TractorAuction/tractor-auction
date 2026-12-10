@@ -4,6 +4,7 @@ import { requireIngestSecret } from "@/lib/ingestion/authorize"
 import { expireEndedListings } from "@/lib/ingestion/expire"
 import { runDueSources } from "@/lib/ingestion/run"
 import { archiveEndedListings } from "@/lib/listings/archive-results"
+import { syncFoundingFeatured } from "@/lib/listings/founding-featured"
 
 /**
  * Production ingestion entry point, driven by Vercel Cron (see vercel.json).
@@ -67,6 +68,19 @@ async function ingest(request: Request) {
       }
     }
 
+    // Daily backstop for the founding partner perk: closes windows that have
+    // run out and features listings added outside a feed sync (e.g. approved
+    // partner submissions). Secondary, like archiving.
+    let foundingFeatured: Awaited<ReturnType<typeof syncFoundingFeatured>> | { error: string } | null = null
+    if (!dryRun) {
+      try {
+        foundingFeatured = await syncFoundingFeatured({ patchIndex: true })
+      } catch (error) {
+        foundingFeatured = { error: error instanceof Error ? error.message : String(error) }
+        console.error("[cron/ingest] founding featured failed:", foundingFeatured.error)
+      }
+    }
+
     return NextResponse.json({
       data: {
         dryRun,
@@ -74,6 +88,7 @@ async function ingest(request: Request) {
         expired,
         archived,
         archiveError,
+        foundingFeatured,
         totals: summaries.reduce(
           (accumulator, summary) => ({
             seen: accumulator.seen + summary.itemsSeen,

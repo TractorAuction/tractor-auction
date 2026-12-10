@@ -139,6 +139,7 @@ export function mapSource(row: Row): AuctionSource {
     is_sponsored: Boolean(row.is_sponsored),
     is_founding_partner: Boolean(row.is_founding_partner),
     founding_partner_since: optional<string>(row.founding_partner_since),
+    featured_until: optional<string>(row.featured_until),
     last_synced_at: optional<string>(row.last_synced_at),
     sync_enabled: Boolean(row.sync_enabled),
     last_sync_status: optional<AuctionSource["last_sync_status"]>(row.last_sync_status),

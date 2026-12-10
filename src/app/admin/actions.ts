@@ -16,6 +16,7 @@ import {
   parseMoney,
 } from "@/lib/ingestion/normalize"
 import { runSource } from "@/lib/ingestion/run"
+import { syncFoundingFeatured } from "@/lib/listings/founding-featured"
 import { mapListing } from "@/lib/listings/queries"
 import { patchListing, syncListings } from "@/lib/meilisearch/sync"
 import {
@@ -168,7 +169,13 @@ export async function toggleListingFlag(formData: FormData) {
 
   await supabase
     .from("listings")
-    .update({ [field]: next, updated_at: new Date().toISOString() })
+    .update({
+      [field]: next,
+      // Featured by hand is the admin's call, not the founding perk's, so it
+      // survives the perk's window ending.
+      ...(field === "is_featured" ? { featured_via_founding: false } : {}),
+      updated_at: new Date().toISOString(),
+    })
     .eq("id", id)
   await syncIndexPatch(id, { [field]: next })
 
@@ -281,8 +288,21 @@ export async function setFoundingPartner(formData: FormData) {
     .update({ is_founding_partner: grant })
     .eq("id", id)
 
+  // Start or end their free Featured window on their listings right away
+  // (the trigger set or cleared featured_until with the flag).
+  if (!error) {
+    try {
+      await syncFoundingFeatured({ sourceId: id, patchIndex: true })
+    } catch (syncError) {
+      // The daily backstop in the ingest cron will catch up.
+      console.error("[admin] founding featured:", syncError instanceof Error ? syncError.message : syncError)
+    }
+  }
+
   revalidatePath("/admin/sources")
   revalidatePath("/admin/outreach")
+  revalidatePath("/")
+  revalidatePath("/search")
 
   if (error) {
     console.error("[admin] setFoundingPartner:", error.message)
