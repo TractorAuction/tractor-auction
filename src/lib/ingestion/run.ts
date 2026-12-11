@@ -1,5 +1,6 @@
 import { mapListing } from "@/lib/listings/queries"
 import { syncFoundingFeatured } from "@/lib/listings/founding-featured"
+import { searchIndexEnabled } from "@/lib/meilisearch/client"
 import { syncListings } from "@/lib/meilisearch/sync"
 import { createAdminClient } from "@/lib/supabase/admin"
 import type { AuctionSource } from "@/types"
@@ -347,7 +348,7 @@ async function syncWrittenToSearchIndex(
   sourceId: string,
   listings: NormalizedListing[]
 ): Promise<string | null> {
-  if (listings.length === 0) return null
+  if (listings.length === 0 || !searchIndexEnabled()) return null
 
   try {
     const ids = listings.map((listing) => listing.external_id)

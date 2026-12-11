@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk"
 import { NextResponse } from "next/server"
 
 import { requireIngestSecret } from "@/lib/ingestion/authorize"
+import { searchIndexEnabled } from "@/lib/meilisearch/client"
 
 /**
  * One-shot connectivity check for the configured Meilisearch and Anthropic
@@ -43,7 +44,9 @@ export async function GET(request: Request) {
 
   let connection: { ok: boolean; detail: string } = { ok: false, detail: "not attempted" }
 
-  if (vars.MEILISEARCH_HOST === "set") {
+  if (!searchIndexEnabled()) {
+    connection = { ok: true, detail: "Meilisearch is off: search runs on Postgres full-text search (set SEARCH_ENGINE=meilisearch to use it)" }
+  } else if (vars.MEILISEARCH_HOST === "set") {
     try {
       const response = await fetch(`${process.env.MEILISEARCH_HOST}/health`, {
         headers: vars.MEILISEARCH_API_KEY === "set"

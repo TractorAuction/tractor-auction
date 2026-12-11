@@ -1,4 +1,4 @@
-import { listingsIndex } from "@/lib/meilisearch/client"
+import { listingsIndex, searchIndexEnabled } from "@/lib/meilisearch/client"
 import { createAdminClient } from "@/lib/supabase/admin"
 
 /**
@@ -70,7 +70,7 @@ export async function syncFoundingFeatured(
   }
 
   // Best effort, like every other index write: Postgres is the source of truth.
-  if (options.patchIndex && (featuredIds.length > 0 || unfeaturedIds.length > 0)) {
+  if (options.patchIndex && searchIndexEnabled() && (featuredIds.length > 0 || unfeaturedIds.length > 0)) {
     try {
       await listingsIndex()
         .updateDocuments([

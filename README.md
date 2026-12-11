@@ -44,6 +44,9 @@ SUPABASE_SERVICE_ROLE_KEY=        # server-side only, never expose to the browse
 # Site
 NEXT_PUBLIC_SITE_URL=https://www.tractorauction.com   # canonical URLs + sitemap
 
+# Search runs on Postgres full-text search. Meilisearch is optional: set
+# SEARCH_ENGINE=meilisearch plus the keys below to switch it on.
+SEARCH_ENGINE=                              # empty = Postgres (default); "meilisearch" = use the index
 # Meilisearch — cloud.meilisearch.com → project → Settings → API Keys
 MEILISEARCH_HOST=                           # server-side, e.g. https://ms-xxxx.meilisearch.io
 MEILISEARCH_API_KEY=                        # Default Admin API Key — full access, server-only
@@ -279,10 +282,27 @@ Two paths don't need a third-party agreement at all:
 - **Partner Feed (CSV)** — publish a sheet, point `feed_config.url` at its CSV
   export, enable it.
 
-## Search (Meilisearch)
+## Search
 
-Search and the filter dropdowns run on Meilisearch Cloud, with Postgres as a
-fallback — a search index outage degrades search, it doesn't break it.
+**Default: Postgres full-text search.** `listings.search_vector` (migration
+0018) is a generated `tsvector` over title, make, model and description,
+weighted in that order, with a GIN index. Postgres keeps it current on every
+insert and update, so ingestion and admin edits need nothing extra.
+`searchListings()` (lib/listings/queries.ts) turns the typed words into a
+prefix query: every word must match somewhere, stemmed ("tractors" finds
+"tractor"), and partial words count ("kub" finds Kubota, "5075" finds 5075E).
+
+Meilisearch was the original engine. Its Cloud instance stopped existing in
+Dec 2026, so it's now **off unless `SEARCH_ENGINE=meilisearch`** and
+`MEILISEARCH_HOST` are set. With it off, no index calls happen anywhere: no
+sync writes, no search lookups, no "partial" sync runs. Everything below
+describes how it works when switched back on (after creating a project, set
+the keys and `SEARCH_ENGINE`, then run `/api/ingest/search-reindex`).
+
+### Meilisearch (optional)
+
+With Meilisearch on, search and the filter dropdowns use it, with Postgres as
+a fallback: a search index outage degrades search, it doesn't break it.
 
 ### How it's split
 
@@ -296,7 +316,7 @@ source or a new column never needs a reindex to show up correctly.
 
 | | Backed by | Fallback |
 |---|---|---|
-| `searchListingsSafe()` (lib/listings/search-index.ts) | Meilisearch + Postgres hydrate | Postgres `ilike` (`searchListings()`) |
+| `searchListingsSafe()` (lib/listings/search-index.ts) | Meilisearch + Postgres hydrate | Postgres full-text (`searchListings()`) |
 | `getSearchFacets()` | Meilisearch `facetDistribution` | Postgres distinct-scan (`getFilterFacets()`) |
 
 Both wrap their indexed path in try/catch; any failure — index not configured,

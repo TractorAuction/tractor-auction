@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 
 import { requireIngestSecret } from "@/lib/ingestion/authorize"
+import { searchIndexEnabled } from "@/lib/meilisearch/client"
 import { ensureIndexConfigured, reindexAll } from "@/lib/meilisearch/sync"
 
 /**
@@ -20,6 +21,16 @@ export async function POST(request: Request) {
   const auth = requireIngestSecret(request)
   if (!auth.ok) {
     return NextResponse.json({ data: null, error: auth.error }, { status: auth.status })
+  }
+
+  if (!searchIndexEnabled()) {
+    return NextResponse.json(
+      {
+        data: null,
+        error: "Search runs on Postgres, so there is no index to rebuild. Set SEARCH_ENGINE=meilisearch (and the MEILISEARCH_* keys) to use Meilisearch.",
+      },
+      { status: 409 }
+    )
   }
 
   try {

@@ -1,4 +1,4 @@
-import { listingsIndex } from "@/lib/meilisearch/client"
+import { listingsIndex, searchIndexEnabled } from "@/lib/meilisearch/client"
 import { createAdminClient } from "@/lib/supabase/admin"
 
 /**
@@ -41,7 +41,7 @@ export async function expireEndedListings({
  * failure here leaves a stale index document, never a stale result on screen.
  */
 export async function markExpiredInIndex(ids: string[]): Promise<void> {
-  if (ids.length === 0) return
+  if (ids.length === 0 || !searchIndexEnabled()) return
   try {
     await listingsIndex()
       .updateDocuments(ids.map((id) => ({ id, status: "expired" })))

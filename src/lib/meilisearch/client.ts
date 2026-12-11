@@ -1,19 +1,36 @@
 import { Meilisearch } from "meilisearch"
 
 /**
+ * Site search runs on Postgres full-text search by default
+ * (listings.search_vector, migration 0018). Meilisearch is an opt-in upgrade:
+ * it's used only when SEARCH_ENGINE=meilisearch and MEILISEARCH_HOST is set.
+ * With it off, nothing here is called: no index writes on sync, no lookups
+ * on search, so a missing or expired Meilisearch project can't cause errors.
+ */
+export function searchIndexEnabled(): boolean {
+  return process.env.SEARCH_ENGINE?.trim().toLowerCase() === "meilisearch" && Boolean(process.env.MEILISEARCH_HOST)
+}
+
+let client: Meilisearch | undefined
+
+/**
  * Server-only client, authenticated with the admin key. Never import this into
  * a client component — it can write, delete the index, and read every field
- * regardless of what's meant to stay off the public internet.
+ * regardless of what's meant to stay off the public internet. Created on first
+ * use so an unset MEILISEARCH_HOST doesn't fail at import.
  */
-export const meilisearch = new Meilisearch({
-  host: process.env.MEILISEARCH_HOST!,
-  apiKey: process.env.MEILISEARCH_API_KEY,
-})
+export function meilisearchClient(): Meilisearch {
+  client ??= new Meilisearch({
+    host: process.env.MEILISEARCH_HOST!,
+    apiKey: process.env.MEILISEARCH_API_KEY,
+  })
+  return client
+}
 
 export const LISTINGS_INDEX = "listings"
 
 export function listingsIndex() {
-  return meilisearch.index<ListingDocument>(LISTINGS_INDEX)
+  return meilisearchClient().index<ListingDocument>(LISTINGS_INDEX)
 }
 
 /**

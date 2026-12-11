@@ -1,5 +1,5 @@
 import { geocodeZip, milesToMeters } from "@/lib/geo/zip"
-import { listingsIndex } from "@/lib/meilisearch/client"
+import { listingsIndex, searchIndexEnabled } from "@/lib/meilisearch/client"
 import { createClient } from "@/lib/supabase/server"
 import type { SearchFilters, SearchResult, SortOption } from "@/types"
 
@@ -144,6 +144,7 @@ export async function searchListingsSafe(
   page = 1,
   pageSize = DEFAULT_PAGE_SIZE
 ): Promise<SearchResult> {
+  if (!searchIndexEnabled()) return searchListings(filters, page, pageSize)
   try {
     return await searchListingsIndexed(filters, page, pageSize)
   } catch (error) {
@@ -154,6 +155,7 @@ export async function searchListingsSafe(
 
 /** Same fallback contract as searchListingsSafe, for the filter dropdowns. */
 export async function getSearchFacets(): Promise<FilterFacets> {
+  if (!searchIndexEnabled()) return getFilterFacets()
   try {
     const [indexed, sources] = await Promise.all([getFilterFacetsIndexed(), getActiveSources()])
     return { ...indexed, sources }

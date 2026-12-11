@@ -2,7 +2,14 @@ import { mapListing } from "@/lib/listings/queries"
 import { createAdminClient } from "@/lib/supabase/admin"
 import type { Listing } from "@/types"
 
-import { LISTINGS_INDEX, LISTINGS_INDEX_SETTINGS, type ListingDocument, listingsIndex, meilisearch } from "./client"
+import {
+  LISTINGS_INDEX,
+  LISTINGS_INDEX_SETTINGS,
+  type ListingDocument,
+  listingsIndex,
+  meilisearchClient,
+  searchIndexEnabled,
+} from "./client"
 
 const REINDEX_BATCH = 1000
 
@@ -56,7 +63,7 @@ export async function ensureIndexConfigured(): Promise<void> {
     // exist, Meilisearch's "already exists" error is swallowed here and the
     // updateSettings call below is the real signal — if the index genuinely
     // isn't reachable, that call fails loudly instead of this one failing quietly.
-    await meilisearch.createIndex(LISTINGS_INDEX, { primaryKey: "id" }).waitTask().catch(() => {})
+    await meilisearchClient().createIndex(LISTINGS_INDEX, { primaryKey: "id" }).waitTask().catch(() => {})
   }
 
   await index.updateSettings(LISTINGS_INDEX_SETTINGS).waitTask()
@@ -65,7 +72,7 @@ export async function ensureIndexConfigured(): Promise<void> {
 /** Upserts a batch of already-fetched listings. Full document replace — use
  *  this from ingestion and reindexAll, where the complete row is already in hand. */
 export async function syncListings(listings: Listing[]): Promise<void> {
-  if (listings.length === 0) return
+  if (listings.length === 0 || !searchIndexEnabled()) return
   const documents = listings.map(toSearchDocument)
   await listingsIndex().addDocuments(documents).waitTask()
 }
@@ -76,13 +83,14 @@ export async function syncListings(listings: Listing[]): Promise<void> {
  * does not need its description and images round-tripped just to flip a flag.
  */
 export async function patchListing(id: string, patch: Partial<ListingDocument>): Promise<void> {
+  if (!searchIndexEnabled()) return
   await listingsIndex()
     .updateDocuments([{ id, ...patch }])
     .waitTask()
 }
 
 export async function removeListings(ids: string[]): Promise<void> {
-  if (ids.length === 0) return
+  if (ids.length === 0 || !searchIndexEnabled()) return
   await listingsIndex().deleteDocuments(ids).waitTask()
 }
 

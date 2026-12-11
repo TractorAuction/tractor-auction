@@ -102,8 +102,18 @@ export function mapListing(row: Row): Listing {
 
 // PostgREST reads `or()` as a comma-separated list wrapped in parentheses, and
 // treats % as a wildcard, so those characters must not survive from user input.
-function sanitizeQuery(query: string) {
-  return query.replace(/[,()%\\*]/g, " ").trim()
+/**
+ * A typed search becomes a prefix query on listings.search_vector
+ * (migration 0018): every word must match title, make, model or description,
+ * stemmed ("tractors" finds "tractor") and as a prefix ("kub" finds "Kubota",
+ * "5075" finds "5075E"). Only letters and digits survive, so nothing typed can
+ * reach the tsquery syntax.
+ */
+function toPrefixTsQuery(query: string): string {
+  return (query.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])
+    .slice(0, 8)
+    .map((word) => `${word}:*`)
+    .join(" & ")
 }
 
 const SORT_COLUMNS: Record<Exclude<SortOption, "distance">, { column: string; ascending: boolean }> = {
@@ -131,13 +141,9 @@ export async function searchListings(
     .eq("status", "active")
     .or(`auction_end_date.is.null,auction_end_date.gte.${new Date().toISOString()}`)
 
-  const search = filters.query ? sanitizeQuery(filters.query) : ""
+  const search = filters.query ? toPrefixTsQuery(filters.query) : ""
   if (search) {
-    query = query.or(
-      ["title", "make", "model", "description"]
-        .map((column) => `${column}.ilike.%${search}%`)
-        .join(",")
-    )
+    query = query.textSearch("search_vector", search, { config: "english" })
   }
 
   if (filters.equipment_category) query = query.eq("equipment_category", filters.equipment_category)
