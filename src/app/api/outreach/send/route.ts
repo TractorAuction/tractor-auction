@@ -295,8 +295,11 @@ export async function POST(request: NextRequest) {
 
   // Status only moves forward. A company that replied, or is mid-integration,
   // stays where it is when we email it again.
+  // A company emailed before (an older first email, then the campaign's Day 1)
+  // is on its follow-up, not its first contact.
   const isFirstEmail =
-    template?.id === CAMPAIGN_SEQUENCE[0].id || (!template && (body.aiStage ?? "first_contact") === "first_contact")
+    current.status === "pending" &&
+    (template?.id === CAMPAIGN_SEQUENCE[0].id || (!template && (body.aiStage ?? "first_contact") === "first_contact"))
   const { error: statusError } = await supabase
     .from("outreach_contacts")
     .update({ status: isFirstEmail ? "contacted" : "follow_up" })

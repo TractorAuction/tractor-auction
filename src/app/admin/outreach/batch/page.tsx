@@ -23,10 +23,15 @@ const TABS = [
   ...OUTREACH_STAGES.map((stage) => ({ id: stage.id, name: `AI: ${stage.name}` })),
 ]
 
+/** Emailed before the campaign existed, no reply yet: the campaign is their follow-up. */
+const PRE_CAMPAIGN_WAITING: ReadonlyArray<OutreachContact["status"]> = ["contacted", "follow_up"]
+
 /**
  * Companies due a campaign email, and which step each one is due. Never
- * emailed (and not opted out, bounced or complained) → Day 1; in the
- * campaign with the next step due → that step.
+ * emailed (and not opted out, bounced or complained) → Day 1; emailed before
+ * the campaign started, no reply, follow-up due → Day 1 too (they've never
+ * seen the founding partner offer); in the campaign with the next step due →
+ * that step.
  */
 function campaignBatch(contacts: OutreachContact[], now: Date) {
   const steps: Record<string, string> = {}
@@ -37,7 +42,12 @@ function campaignBatch(contacts: OutreachContact[], now: Date) {
     if (state.kind === "active" && state.due) {
       steps[contact.id] = state.next.id
       due.push(contact)
-    } else if (state.kind === "not_started" && contact.status === "pending") {
+    } else if (
+      state.kind === "not_started" &&
+      (contact.status === "pending" ||
+        (PRE_CAMPAIGN_WAITING.includes(contact.status) &&
+          Boolean(contact.follow_up_date && new Date(contact.follow_up_date) <= now)))
+    ) {
       steps[contact.id] = CAMPAIGN_SEQUENCE[0].id
       due.push(contact)
     }
