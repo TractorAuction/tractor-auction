@@ -7,7 +7,7 @@ import { revalidatePath } from "next/cache"
 import { canonicalCategory, canonicalMake, canonicalState, parseImages } from "@/lib/ingestion/normalize"
 import { TERMS_VERSION } from "@/content/legal/version"
 import { getCurrentPartner } from "@/lib/partners/current"
-import { screenSubmission } from "@/lib/security/form-guard"
+import { PARTNER_TEXT_FIELDS, screenSubmission } from "@/lib/security/form-guard"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
 
@@ -38,13 +38,7 @@ export async function submitPartnerApplication(formData: FormData) {
   const screen = await screenSubmission(formData, {
     form: "partner-register",
     email: contactEmail,
-    textFields: [
-      "company_name",
-      "contact_name",
-      "geographic_coverage",
-      "inventory_type",
-      "listings_per_month",
-    ],
+    textFields: [...PARTNER_TEXT_FIELDS],
   })
   if (!screen.ok) redirect("/partner/register?submitted=1")
 

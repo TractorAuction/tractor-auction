@@ -52,6 +52,31 @@ export function looksDotPadded(email: string) {
   return local.includes("..") || (local.match(/\./g)?.length ?? 0) >= 3
 }
 
+/**
+ * The free-text fields of a partner application that bots fill with random
+ * letters. The company name alone isn't enough: bots pair a short invented
+ * name ("Fgxyd LLC") with a random string in coverage or inventory.
+ */
+export const PARTNER_TEXT_FIELDS = [
+  "company_name",
+  "contact_name",
+  "geographic_coverage",
+  "inventory_type",
+  "listings_per_month",
+] as const
+
+/**
+ * For applications already in the queue (some arrived before screening
+ * existed): true when any text field looks machine-generated. The admin
+ * Partners page flags these and approving one is refused.
+ */
+export function partnerLooksLikeBot(record: Partial<Record<(typeof PARTNER_TEXT_FIELDS)[number], unknown>>) {
+  return PARTNER_TEXT_FIELDS.some((name) => {
+    const field = record[name]
+    return typeof field === "string" && looksRandom(field.trim())
+  })
+}
+
 export type GuardResult = { ok: true } | { ok: false; reason: string }
 
 /**

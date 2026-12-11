@@ -8,6 +8,7 @@ import { Badge, DataTable } from "@/components/admin/data-table"
 import { Button } from "@/components/ui/button"
 import { getPartners, type Partner } from "@/lib/admin/queries"
 import { formatCurrency, formatDate, formatLocation } from "@/lib/format"
+import { partnerLooksLikeBot } from "@/lib/security/form-guard"
 import { createAdminClient } from "@/lib/supabase/admin"
 
 const statusTones = {
@@ -35,6 +36,8 @@ export default async function AdminPartnersPage(props: PageProps<"/admin/partner
       .order("created_at", { ascending: true }),
   ])
   const submissions = (submissionRows ?? []) as Array<Record<string, unknown>>
+  // A fixed code, never text from the URL: approvePartnerAsSource sends it.
+  const botNotice = value(params, "notice") === "bot"
 
   const fieldClass =
     "h-9 rounded-lg border border-border bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
@@ -48,6 +51,13 @@ export default async function AdminPartnersPage(props: PageProps<"/admin/partner
           source their listings will sync into.
         </p>
       </div>
+
+      {botNotice && (
+        <p className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-foreground">
+          That application looks like a bot (random-letter text), so it wasn&apos;t approved and
+          no source was created. Reject it instead.
+        </p>
+      )}
 
       <form className="flex flex-wrap items-center gap-2">
         <select name="status" defaultValue={status ?? ""} className={fieldClass}>
@@ -136,6 +146,9 @@ export default async function AdminPartnersPage(props: PageProps<"/admin/partner
               <div className="flex flex-col gap-1">
                 <Badge tone={statusTones[row.status]}>{row.status}</Badge>
                 {row.source_id && <Badge tone="success">Source created</Badge>}
+                {row.status !== "rejected" && partnerLooksLikeBot(row) && (
+                  <Badge tone="danger">Looks like a bot</Badge>
+                )}
               </div>
             ),
           },

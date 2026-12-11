@@ -25,6 +25,7 @@ import {
   isLastSequenceStep,
 } from "@/lib/outreach/campaign-templates"
 import { findSubjectTest } from "@/lib/outreach/subject-tests"
+import { partnerLooksLikeBot } from "@/lib/security/form-guard"
 import { createAdminClient } from "@/lib/supabase/admin"
 import type { ListingDocument } from "@/lib/meilisearch/client"
 import type { AuctionSource } from "@/types"
@@ -471,6 +472,12 @@ export async function approvePartnerAsSource(formData: FormData) {
 
   if (!partner) return
   const record = partner as Record<string, unknown>
+
+  // Bot applications from before the form was screened are still in the
+  // queue; approving one would put a junk source on the Sources page.
+  if (partnerLooksLikeBot(record)) {
+    redirect("/admin/partners?notice=bot")
+  }
 
   if (!record.source_id) {
     const { data: source } = await supabase
