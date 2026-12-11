@@ -224,6 +224,14 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  // Final render with what's known now: the company for the footer's "why
+  // you're getting this" line (left generic when one email covers several
+  // companies at a shared inbox) and the campaign extras.
+  rendered = renderOutreachEmail(body.body, unsubscribeUrl, {
+    companyName: alsoIds.length === 0 ? (current.company_name as string) : undefined,
+    campaign: Boolean(template),
+  })
+
   const resend = new Resend(apiKey)
 
   // OUTREACH_FROM_NAME shows a person ("Troy Dunn") instead of a bare address.

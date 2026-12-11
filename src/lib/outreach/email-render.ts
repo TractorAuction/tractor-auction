@@ -41,13 +41,48 @@ function postalAddress(): string | undefined {
   return value && !value.startsWith("your_") ? value : undefined
 }
 
-export function renderOutreachEmail(body: string, optOutUrl: string): { text: string; html: string } {
+export type RenderOptions = {
+  /** Named in the footer's "why you're getting this" line. Omit for a shared-inbox email. */
+  companyName?: string
+  /** Founding partner campaign: adds the partner link under the signature and the inbox preview text. */
+  campaign?: boolean
+}
+
+/** Shown in the inbox list next to the subject; hidden in the opened email. */
+const CAMPAIGN_PREHEADER = "25 Founding Partner spots: free leads, forever."
+const PARTNER_PATH = "/partner"
+
+/**
+ * Links the last "TractorAuction.com" in the body (the signature's) to the
+ * site. Only the one: a cold email full of links reads as spam.
+ */
+function linkSignature(html: string): string {
+  const at = html.lastIndexOf("TractorAuction.com")
+  if (at === -1) return html
+  const link = `<a href="${SITE_URL}" style="color:#4a6741;text-decoration:none">TractorAuction.com</a>`
+  return html.slice(0, at) + link + html.slice(at + "TractorAuction.com".length)
+}
+
+export function renderOutreachEmail(
+  body: string,
+  optOutUrl: string,
+  options: RenderOptions = {}
+): { text: string; html: string } {
   const address = postalAddress()
+  // One or two words on the right of the header saying what the email is about.
+  const headerLabel = options.campaign ? "Founding Partners" : "Partnership"
+  const partnerUrl = `${SITE_URL}${PARTNER_PATH}`
+  const partnerLabel = `${SITE_URL.replace(/^https?:\/\/(www\.)?/, "")}${PARTNER_PATH}`
+  const why = options.companyName
+    ? `You're getting this because ${options.companyName} runs public equipment auctions.`
+    : "You're getting this because your company runs public equipment auctions."
 
   const text = [
     body.trim(),
+    options.campaign ? `\nBecome a Founding Partner: ${partnerUrl}` : undefined,
     "",
     "--",
+    why,
     "Don't want to hear from TractorAuction.com about partnering? Opt out here:",
     optOutUrl,
     address,
@@ -55,16 +90,29 @@ export function renderOutreachEmail(body: string, optOutUrl: string): { text: st
     .filter((line) => line !== undefined)
     .join("\n")
 
+  const preheader = options.campaign
+    ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;font-size:1px;line-height:1px">${CAMPAIGN_PREHEADER}${"&nbsp;&zwnj;".repeat(40)}</div>`
+    : ""
+  const partnerLine = options.campaign
+    ? `<p style="margin:0 0 16px;font-size:15px"><a href="${partnerUrl}" style="color:#4a6741;font-weight:600;text-decoration:none">Become a Founding Partner &rarr; ${escapeHtml(partnerLabel)}</a></p>`
+    : ""
+
   const html = `<!doctype html><html><body style="margin:0;padding:0;background:#f3f4f2;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+${preheader}
 <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background:#f3f4f2;padding:24px 12px"><tr><td align="center">
 <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width:600px;background:#ffffff;border-radius:10px;overflow:hidden">
-<tr><td style="background:#1a1d1e;padding:18px 24px">
-<a href="${SITE_URL}" style="text-decoration:none"><img src="${SITE_URL}/logo-white.png" alt="TractorAuction.com" height="40" style="display:block;height:40px;width:auto;border:0"></a>
+<tr><td style="padding:16px 24px;border-bottom:1px solid #e5e7eb">
+<table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>
+<td valign="middle"><a href="${SITE_URL}" style="text-decoration:none"><img src="${SITE_URL}/logo-dark.png" alt="TractorAuction.com" width="112" height="56" style="display:block;width:112px;height:56px;border:0"></a></td>
+<td valign="middle" align="right" style="color:#4a6741;font-size:12px;line-height:16px;font-weight:600;letter-spacing:1px;text-transform:uppercase">${escapeHtml(headerLabel)}</td>
+</tr></table>
 </td></tr>
 <tr><td style="padding:28px 24px 12px;color:#1a1d1e;font-size:16px;line-height:24px">
-${bodyHtml(body)}
+${linkSignature(bodyHtml(body))}
+${partnerLine}
 </td></tr>
 <tr><td style="padding:16px 24px 24px;border-top:1px solid #e5e7eb;color:#6b7280;font-size:12px;line-height:18px">
+${escapeHtml(why)}<br>
 Don't want to hear from TractorAuction.com about partnering? <a href="${escapeHtml(optOutUrl)}" style="color:#4a6741">Opt out</a>.
 ${address ? `<br>${escapeHtml(address)}` : ""}
 </td></tr>
