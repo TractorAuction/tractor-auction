@@ -29,9 +29,10 @@ export type CampaignTemplate = {
 }
 
 const SIGNATURE = "Troy Dunn\nFounder | TractorAuction.com"
+const GREETING_PLACEHOLDER = "Hi [First Name],"
 
 function letter(lines: string[]): string {
-  return ["Hi [First Name],", "", ...lines, "", SIGNATURE].join("\n")
+  return [GREETING_PLACEHOLDER, "", ...lines, "", SIGNATURE].join("\n")
 }
 
 /**
@@ -352,9 +353,8 @@ const NOT_A_NAME =
   /\b(team|department|dept|sales|marketing|info|office|support|admin|partnerships?|auctions?|inc|llc|co)\b/i
 
 /**
- * "Jane Smith" → "Jane". Returns undefined when there's no usable first name,
- * so the [First Name] placeholder stays in and the send is refused until
- * someone fills it in by hand.
+ * "Jane Smith" → "Jane". Returns undefined when there's no usable first name;
+ * the merge then greets with "Hi there," (see mergeCampaignTemplate).
  */
 export function firstNameOf(contactName?: string): string | undefined {
   const name = contactName?.trim()
@@ -372,7 +372,11 @@ export function mergeCampaignTemplate(
   const firstName = firstNameOf(contact.contact_name)
   const fill = (text: string) => {
     let out = text.replaceAll("[Company Name]", contact.company_name)
-    if (firstName) out = out.replaceAll("[First Name]", firstName)
+    // No name we can trust (shared inbox, team name, nothing saved): a neutral
+    // greeting beats a wrong name. Any other [First Name] still blocks the send.
+    out = firstName
+      ? out.replaceAll("[First Name]", firstName)
+      : out.replaceAll(GREETING_PLACEHOLDER, "Hi there,")
     return out
   }
   return { subject: fill(template.subject), body: fill(template.body), firstName }
