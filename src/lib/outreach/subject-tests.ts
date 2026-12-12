@@ -33,6 +33,13 @@ export const SUBJECT_TESTS: SubjectTest[] = [
     templateId: "revised_1",
     subject: "25 auction companies. FREE LEADS FOREVER.",
   },
+  {
+    // Client's idea (Dec 12): our name in the subject may mean more than theirs.
+    id: "brand",
+    label: "Our name",
+    templateId: "revised_1",
+    subject: "FREE LEADS FOREVER from TractorAuction.com!",
+  },
 ]
 
 export type SubjectArm = "control" | "variant"

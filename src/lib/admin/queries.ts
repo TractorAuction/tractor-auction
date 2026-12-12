@@ -207,7 +207,33 @@ export async function getActiveSubjectTestId(): Promise<string | null> {
   return findSubjectTest(value?.id)?.id ?? null
 }
 
-export type SubjectTestArmResult = { sent: number; replied: number }
+export type SubjectTestArmResult = {
+  sent: number
+  replied: number
+  /** Companies that sent a partner application (matched by email or website). */
+  signedUp: number
+}
+
+// Shared mailbox providers: an address there identifies one person, not a company domain.
+const FREE_MAIL = /^(gmail|yahoo|hotmail|outlook|aol|icloud|live|msn|comcast|att)\./
+
+/** Keys that tie a company to a partner application: its email domain (or whole address) and website host. */
+function companyKeys(email?: string | null, website?: string | null): string[] {
+  const keys: string[] = []
+  const address = email?.trim().toLowerCase()
+  if (address?.includes("@")) {
+    const domain = address.split("@")[1]
+    keys.push(FREE_MAIL.test(domain) ? address : domain)
+  }
+  const host = website
+    ?.trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, "")
+    .replace(/^www\./, "")
+    .split(/[/?#]/)[0]
+  if (host) keys.push(host)
+  return keys
+}
 export type SubjectTestResult = {
   testId: string
   control: SubjectTestArmResult
@@ -217,32 +243,54 @@ export type SubjectTestResult = {
 }
 
 /**
- * Reply rate per arm. A send counts as replied when that company's status
- * now shows they wrote back. One Day 1 email per company, so companies and
- * sends are the same count.
+ * Reply and signup rate per arm. A send counts as replied when that
+ * company's status now shows they wrote back, and as signed up when a
+ * partner application (not rejected) shares its email domain or website.
+ * The emails now point to the signup page rather than asking for a reply,
+ * so signups are the number to judge by. One Day 1 email per company, so
+ * companies and sends are the same count.
  */
 export async function getSubjectTestResults(
   contacts: OutreachContact[]
 ): Promise<SubjectTestResult[]> {
   const supabase = createAdminClient()
-  const { data, error } = await supabase
-    .from("outreach_emails")
-    .select("contact_id, subject_test, subject_variant")
-    .not("subject_test", "is", null)
+  const [emailsResult, partnersResult] = await Promise.all([
+    supabase
+      .from("outreach_emails")
+      .select("contact_id, subject_test, subject_variant")
+      .not("subject_test", "is", null),
+    supabase.from("partners").select("contact_email, website_url").neq("status", "rejected"),
+  ])
+  const { data, error } = emailsResult
   if (error) {
     console.error("[admin] subject test results:", error.message)
     return []
   }
+  if (partnersResult.error) {
+    console.error("[admin] subject test signups:", partnersResult.error.message)
+  }
 
   const statusById = new Map(contacts.map((contact) => [contact.id, contact.status]))
+  const partnerKeys = new Set(
+    (partnersResult.data ?? []).flatMap((partner) =>
+      companyKeys(partner.contact_email as string | null, partner.website_url as string | null)
+    )
+  )
+  const signedUpIds = new Set(
+    contacts
+      .filter((contact) =>
+        companyKeys(contact.contact_email, contact.website_url).some((key) => partnerKeys.has(key))
+      )
+      .map((contact) => contact.id)
+  )
   const results = new Map<string, SubjectTestResult>()
 
   for (const row of data ?? []) {
     const testId = row.subject_test as string
     const result = results.get(testId) ?? {
       testId,
-      control: { sent: 0, replied: 0 },
-      variant: { sent: 0, replied: 0 },
+      control: { sent: 0, replied: 0, signedUp: 0 },
+      variant: { sent: 0, replied: 0, signedUp: 0 },
       custom: 0,
     }
     const arm = row.subject_variant as "control" | "variant" | "custom" | null
@@ -250,6 +298,7 @@ export async function getSubjectTestResults(
       result[arm].sent += 1
       const status = statusById.get(row.contact_id as string)
       if (status && REPLIED_STATUSES.includes(status)) result[arm].replied += 1
+      if (signedUpIds.has(row.contact_id as string)) result[arm].signedUp += 1
     } else {
       result.custom += 1
     }

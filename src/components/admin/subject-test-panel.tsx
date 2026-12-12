@@ -6,8 +6,8 @@ import type { SubjectTestArmResult, SubjectTestResult } from "@/lib/admin/querie
 import { findCampaignTemplate } from "@/lib/outreach/campaign-templates"
 import { MIN_SENDS_PER_ARM, SUBJECT_TESTS } from "@/lib/outreach/subject-tests"
 
-function rate(arm: SubjectTestArmResult) {
-  return arm.sent === 0 ? "—" : `${Math.round((arm.replied / arm.sent) * 100)}%`
+function rate(count: number, arm: SubjectTestArmResult) {
+  return arm.sent === 0 ? "—" : `${Math.round((count / arm.sent) * 100)}%`
 }
 
 /**
@@ -58,7 +58,9 @@ export function SubjectTestPanel({
         <p className="-mt-2 text-xs text-muted-foreground">
           Day 1 emails are split in half: one half get the original subject, the other half the test
           subject. Run one test at a time, and switch only once both halves have at least{" "}
-          {MIN_SENDS_PER_ARM} sends.
+          {MIN_SENDS_PER_ARM} sends. The emails point to the signup page, so judge by signups: a
+          company counts as signed up when a partner application shares its email domain or
+          website.
         </p>
 
         {results.length > 0 && (
@@ -70,7 +72,8 @@ export function SubjectTestPanel({
                   <th className="py-1 pr-3 font-medium">Subject</th>
                   <th className="py-1 pr-3 text-right font-medium">Sent</th>
                   <th className="py-1 pr-3 text-right font-medium">Replied</th>
-                  <th className="py-1 text-right font-medium">Reply rate</th>
+                  <th className="py-1 pr-3 text-right font-medium">Signed up</th>
+                  <th className="py-1 text-right font-medium">Signup rate</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -98,7 +101,10 @@ export function SubjectTestPanel({
                       <td className="py-1.5 pr-3 text-foreground">{row.label}</td>
                       <td className="py-1.5 pr-3 text-right tabular-nums">{row.arm.sent}</td>
                       <td className="py-1.5 pr-3 text-right tabular-nums">{row.arm.replied}</td>
-                      <td className="py-1.5 text-right font-medium tabular-nums">{rate(row.arm)}</td>
+                      <td className="py-1.5 pr-3 text-right tabular-nums">{row.arm.signedUp}</td>
+                      <td className="py-1.5 text-right font-medium tabular-nums">
+                        {rate(row.arm.signedUp, row.arm)}
+                      </td>
                     </tr>
                   ))
                 })}

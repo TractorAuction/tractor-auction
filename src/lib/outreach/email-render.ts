@@ -130,7 +130,7 @@ ${preheader}
 <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width:600px;background:#ffffff;border-radius:10px;overflow:hidden">
 <tr><td style="padding:16px 24px;border-bottom:1px solid #e5e7eb">
 <table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>
-<td valign="middle"><a href="${SITE_URL}" style="text-decoration:none"><img src="${SITE_URL}/logo-dark.png" alt="TractorAuction.com" width="112" height="56" style="display:block;width:112px;height:56px;border:0"></a></td>
+<td valign="middle"><a href="${SITE_URL}" style="text-decoration:none"><img src="${SITE_URL}/logo-dark.png" alt="TractorAuction.com" width="168" height="84" style="display:block;width:168px;height:84px;border:0"></a></td>
 <td valign="middle" align="right" style="color:#4a6741;font-size:12px;line-height:16px;font-weight:600;letter-spacing:1px;text-transform:uppercase">${escapeHtml(headerLabel)}</td>
 </tr></table>
 </td></tr>
