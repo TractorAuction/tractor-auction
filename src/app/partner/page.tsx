@@ -62,7 +62,7 @@ const steps = [
   {
     title: "Connect your listings",
     description:
-      "Send an API endpoint, RSS or XML feed, CSV export, or a shared sheet. Whatever you already produce, we will work from it.",
+      "No API needed. Send us a spreadsheet and we will set everything up for you. Already have an API, RSS or XML feed, or a shared sheet? We will work from it.",
   },
   {
     title: "Go live",
@@ -140,7 +140,8 @@ export default async function PartnerLandingPage() {
                 Claim your Founding Partner spot <ArrowRight className="size-4" />
               </Button>
               <p className="text-sm text-white/70">
-                Free to join. The application takes about 2 minutes.
+                Free to join. The application takes about 2 minutes. No API needed: send us a
+                spreadsheet of your listings and we&apos;ll set everything up for you.
               </p>
             </>
           ) : (

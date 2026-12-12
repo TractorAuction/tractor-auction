@@ -18,7 +18,7 @@ const FEED_TYPES = [
   { value: "api", label: "API" },
   { value: "rss", label: "RSS" },
   { value: "xml", label: "XML" },
-  { value: "csv", label: "CSV" },
+  { value: "csv", label: "Spreadsheet / CSV (we can set it up for you)" },
   { value: "ftp", label: "FTP drop" },
   { value: "email", label: "Email export" },
   { value: "google_sheets", label: "Google Sheets" },
