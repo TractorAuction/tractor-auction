@@ -74,6 +74,8 @@ export type RenderOptions = {
   companyName?: string
   /** Founding partner campaign: adds the partner link under the signature and the inbox preview text. */
   campaign?: boolean
+  /** Why they're getting this, after the company name. Default: "runs public equipment auctions". */
+  reason?: string
 }
 
 /** Shown in the inbox list next to the subject; hidden in the opened email. */
@@ -101,9 +103,10 @@ export function renderOutreachEmail(
   const headerLabel = options.campaign ? "Founding Partners" : "Partnership"
   const partnerUrl = `${SITE_URL}${PARTNER_PATH}`
   const partnerLabel = `${SITE_URL.replace(/^https?:\/\/(www\.)?/, "")}${PARTNER_PATH}`
+  const reason = options.reason ?? "runs public equipment auctions"
   const why = options.companyName
-    ? `You're getting this because ${options.companyName} runs public equipment auctions.`
-    : "You're getting this because your company runs public equipment auctions."
+    ? `You're getting this because ${options.companyName} ${reason}.`
+    : `You're getting this because your company ${reason}.`
 
   // The partner link goes under the signature only when the body has no call to action of its own.
   const bodyHasCta = hasCta(body)

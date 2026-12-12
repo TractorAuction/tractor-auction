@@ -26,6 +26,10 @@ export type CampaignTemplate = {
   body: string
   /** FOMO 1/2 say the company isn't listed; only true if that's been checked. */
   requiresUnlisted?: boolean
+  /** Not for auctioneers (e.g. the software vendor pitch): no Founding Partner link under the signature. */
+  noPartnerLink?: boolean
+  /** Footer "why you're getting this" reason, when "runs public equipment auctions" doesn't fit. */
+  footerReason?: string
 }
 
 const SIGNATURE = "Troy Dunn\nFounder | TractorAuction.com"
@@ -193,6 +197,31 @@ export const CAMPAIGN_TEMPLATES: CampaignTemplate[] = [
       "Ready to be one of the 25?",
       "",
       CTA("Click here to claim your FREE LEADS FOREVER."),
+    ]),
+  },
+  // Partnership pitch for auction software companies (Wavebid, BidJS, HiBid...):
+  // one deal can bring many auctioneers. It needs a conversation, so unlike the
+  // auctioneer emails it asks for a reply.
+  {
+    id: "software_partner",
+    name: "Software partner pitch",
+    noPartnerLink: true,
+    footerReason: "makes software for auction companies",
+    subject: "Free buyer traffic for your auctioneers: add TractorAuction.com as a marketplace",
+    body: letter([
+      "I'm Troy Dunn, founder of TractorAuction.com, an AI-powered search engine built just for tractor and farm equipment auctions. Buyers search one place, and we send them straight to the auctioneer's own site to register and bid. We never take bids, commissions or customers.",
+      "",
+      "Your platform powers auctions for many of the companies we'd love to list. Rather than asking each of them for a feed, I'd like to propose a simple partnership:",
+      "",
+      "• Your auctioneers opt in to have their equipment lots appear on TractorAuction.com",
+      "• We send buyers back to their catalog on your platform, with every click tracked and reported",
+      "• It's free for you and for them. Our first 25 partners also get free leads forever and 3 months of free Featured Listings",
+      "",
+      "On the technical side, we can work from whatever you already have: an API, an XML or RSS catalog feed, or a scheduled CSV export.",
+      "",
+      "For you, it's a feature to offer your auctioneers: more bidders, at no cost.",
+      "",
+      "Would you be open to it? If someone else handles partnerships or integrations, I'd appreciate it if you passed this along.",
     ]),
   },
   // Approved by the client but not in the send order.

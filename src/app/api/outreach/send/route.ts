@@ -229,7 +229,8 @@ export async function POST(request: NextRequest) {
   // companies at a shared inbox) and the campaign extras.
   rendered = renderOutreachEmail(body.body, unsubscribeUrl, {
     companyName: alsoIds.length === 0 ? (current.company_name as string) : undefined,
-    campaign: Boolean(template),
+    campaign: Boolean(template) && !template?.noPartnerLink,
+    reason: template?.footerReason,
   })
 
   const resend = new Resend(apiKey)

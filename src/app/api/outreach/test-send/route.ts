@@ -80,7 +80,8 @@ export async function POST(request: NextRequest) {
     const subject = `[TEST ${label}] ${merged.subject}`
     const rendered = renderOutreachEmail(merged.body, unsubscribeUrl, {
       companyName: sample.company_name,
-      campaign: true,
+      campaign: !template.noPartnerLink,
+      reason: template.footerReason,
     })
 
     const { data, error } = await resend.emails.send({
