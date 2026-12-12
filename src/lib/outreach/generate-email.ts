@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk"
 
+import { CTA_PREFIX } from "@/lib/outreach/campaign-templates"
 import { contactContext, findStage, resolveAngle } from "@/lib/outreach/templates"
 import type { OutreachContact } from "@/types"
 
@@ -24,6 +25,9 @@ What this means for an auction company (these are the ONLY benefits you may stat
 - We never accept bids ourselves and do not compete with auction companies
 - It is another place their listings can be found, in addition to their own site
 - Listing on TractorAuction.com is free for auction companies
+- Founding Auction Partner offer: our first 25 auction partners get free leads
+  forever, free auction listings, three months of free Featured Listings, and
+  zero commissions. You may state this offer in exactly these terms.
 - We only need authorized data access: API, RSS, XML, CSV, or any feed they have
 
 The platform is new. We have no traffic, audience, or buyer figures to share, so
@@ -46,8 +50,9 @@ RULES FOR EVERY EMAIL
   scale, reach, reputation, or the strength or quality of their inventory. The
   angle notes you are given are internal guidance; never restate them.
 - Never describe our coverage as wider than the United States.
-- The only commercial term you may state is that listing is free. Never mention
-  revenue share, pricing, exclusivity, contracts, or anything else not given.
+- The only commercial terms you may state are that listing is free and the
+  Founding Auction Partner offer above. Never mention revenue share, pricing,
+  exclusivity, contracts, or anything else not given.
 - Never name a parent company, owner, or any other business unless told to.
 - Write as "we" throughout. Never "I".
 - Never claim a track record: no "we have found", no results for other
@@ -71,6 +76,17 @@ Subject: <the subject line>
 
 <the email body>`
 
+/** The closing link line for cold stages; email-render.ts turns it into the signup link. */
+const SIGNUP_CTA = `${CTA_PREFIX}Click here to become a Founding Partner.`
+
+const SIGNUP_RULES = `
+CLOSING FOR THIS EMAIL
+- Signing up is free, so never ask them to reply, call, schedule a meeting, or
+  contact us. Point them to the signup link instead.
+- End the body with a short question such as "Ready to claim your free leads?",
+  then this exact line on its own, then the sign off:
+${SIGNUP_CTA}`
+
 export type GeneratedEmail = {
   subject: string
   body: string
@@ -92,6 +108,14 @@ function parseEmail(raw: string): { subject: string; body: string } {
   }
 
   return { subject: match[1].trim(), body: match[2].trim() }
+}
+
+/** Inserts the link line just before the sign off ("The TractorAuction.com Partnership Team"). */
+function withSignupCta(body: string): string {
+  const signOff = "The TractorAuction.com Partnership Team"
+  const at = body.lastIndexOf(signOff)
+  if (at === -1) return `${body.trimEnd()}\n\n${SIGNUP_CTA}`
+  return `${body.slice(0, at).trimEnd()}\n\n${SIGNUP_CTA}\n\n${body.slice(at)}`
 }
 
 export async function generateOutreachEmail(
@@ -129,7 +153,7 @@ export async function generateOutreachEmail(
         angle.lead,
         angle.caution ? `\nImportant: ${angle.caution}` : "",
         ``,
-        `Ask them for: ${ask}`,
+        stage.signupCta ? `Integration they can tell us about when they sign up: ${ask}` : `Ask them for: ${ask}`,
         ``,
         `What we know about them:`,
         contactContext(contact),
@@ -144,7 +168,7 @@ export async function generateOutreachEmail(
       model: MODEL,
       // Under 200 words is a deliberately short output; 1024 is ample.
       max_tokens: 1024,
-      system: SYSTEM_PROMPT,
+      system: stage.signupCta ? SYSTEM_PROMPT + "\n" + SIGNUP_RULES : SYSTEM_PROMPT,
       messages,
     })
 
@@ -157,7 +181,11 @@ export async function generateOutreachEmail(
       .map((block) => block.text)
       .join("")
 
-    const { subject, body } = parseEmail(text)
+    const parsed = parseEmail(text)
+    // The link line is what makes the email work: put it back if the model dropped it.
+    const body =
+      stage.signupCta && !parsed.body.includes(SIGNUP_CTA) ? withSignupCta(parsed.body) : parsed.body
+    const subject = parsed.subject
 
     return {
       subject,

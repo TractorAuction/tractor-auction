@@ -134,6 +134,12 @@ export type OutreachStage = {
   name: string
   description: string
   brief: string
+  /**
+   * Cold stages: close on the Founding Partner signup link instead of asking
+   * for a reply (the client's rule, Dec 12: it's free, so no one needs to talk
+   * to us first). Later stages follow a reply, so they still ask for details.
+   */
+  signupCta?: boolean
 }
 
 /** Where they are in the pipeline. Chosen by the person sending. */
@@ -144,8 +150,10 @@ export const OUTREACH_STAGES: OutreachStage[] = [
     description: "Opening approach asking about feed or API access.",
     brief:
       "First contact. Introduce TractorAuction.com, make the value concrete for this " +
-      "company, and ask for the integration named below. Also ask who handles data or " +
-      "partnership requests, in case this is not the right person.",
+      "company, and mention the Founding Auction Partner offer. Say they can tell us " +
+      "about the integration named below when they sign up. If they are not the right " +
+      "person, ask them to forward the email to whoever handles partnerships.",
+    signupCta: true,
   },
   {
     id: "follow_up",
@@ -153,8 +161,10 @@ export const OUTREACH_STAGES: OutreachStage[] = [
     description: "Polite nudge after no reply to the first email.",
     brief:
       "Short follow-up to a previous unanswered email. Be brief and low pressure, " +
-      "restate the single strongest benefit, and make it easy to decline or redirect us " +
-      "to the right person. Do not repeat the whole pitch.",
+      "restate the single strongest benefit and the Founding Auction Partner offer, and " +
+      "ask them to forward it if someone else handles partnerships. Do not repeat the " +
+      "whole pitch.",
+    signupCta: true,
   },
   {
     id: "api_request",

@@ -42,7 +42,12 @@ function ctaHtml(label: string, url: string): string {
 function bodyHtml(text: string, ctaUrl: string): string {
   return text
     .trim()
+    // A link line typed (or drafted) straight under another line still gets its own paragraph.
+    .split("\n")
+    .map((line) => (CTA_LINE.test(line) ? `\n${line}\n` : line))
+    .join("\n")
     .split(/\n\s*\n/)
+    .filter((block) => block.trim() !== "")
     .map((block) => {
       const lines = block.split("\n")
       const cta = lines.length === 1 ? lines[0].match(CTA_LINE) : null
