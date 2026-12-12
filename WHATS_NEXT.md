@@ -105,9 +105,10 @@ The SOW requires live data from **at least 3 authorized sources**. Today there i
 
 ## 6. Housekeeping
 
-- [ ] `Untitled` at the repo root is **committed to git** and contains only a 64-character hex string.
-      If it's a secret (cron secret, API key), delete the file, rotate the key, and treat it as leaked
-      because it's in the git history.
+- [x] `Untitled` (a 64-character hex string, most likely a Meilisearch API key) removed from the repo
+      on 2026-12-12. It was public from 2026-10-06 and is still in the git history.
+- [ ] **Rotate the Meilisearch keys** in the Meilisearch Cloud dashboard, or delete the Meilisearch
+      project since search now runs on Postgres. Update `MEILISEARCH_API_KEY` on Vercel if it's kept.
 
 ---
 
