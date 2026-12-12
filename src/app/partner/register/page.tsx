@@ -52,6 +52,8 @@ export default async function PartnerRegisterPage(props: PageProps<"/partner/reg
   const params = await props.searchParams
   const submitted = params.submitted === "1"
   const error = typeof params.error === "string" ? params.error : undefined
+  // Came from the Founding Auction Partner offer on /partner (or an outreach email).
+  const founding = params.founding === "1"
 
   if (submitted) {
     return (
@@ -73,7 +75,16 @@ export default async function PartnerRegisterPage(props: PageProps<"/partner/reg
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-6 py-10">
       <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold text-foreground">Partner application</h1>
+        <h1 className="text-2xl font-semibold text-foreground">
+          {founding ? "Claim your Founding Partner spot" : "Partner application"}
+        </h1>
+        {founding && (
+          <p className="rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-sm text-foreground">
+            Founding Auction Partners get FREE LEADS FOREVER, free auction listings, three months of
+            free Featured Listings and zero commissions. Spots go to the first 25 approved
+            auction companies.
+          </p>
+        )}
         <p className="text-sm text-muted-foreground">
           Tell us about your auction business. Only the company name and an email address
           are required — everything else helps us set up your listings faster.
@@ -91,6 +102,7 @@ export default async function PartnerRegisterPage(props: PageProps<"/partner/reg
       )}
 
       <form action={submitPartnerApplication} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {founding && <input type="hidden" name="founding" value="1" />}
         <Field label="Company name">
           <input name="company_name" required className={fieldClass} />
         </Field>

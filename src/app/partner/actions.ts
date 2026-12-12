@@ -25,12 +25,15 @@ function text(value: FormDataEntryValue | null): string | null {
 export async function submitPartnerApplication(formData: FormData) {
   const companyName = text(formData.get("company_name"))
   const contactEmail = text(formData.get("contact_email"))
+  // Came from the Founding Auction Partner offer: kept through error redirects and noted for the admin.
+  const founding = formData.get("founding") === "1"
+  const back = (query: string) => `/partner/register?${query}${founding ? "&founding=1" : ""}`
 
   if (!companyName || !contactEmail) {
-    redirect("/partner/register?error=missing")
+    redirect(back("error=missing"))
   }
   if (formData.get("accept_terms") !== "on") {
-    redirect("/partner/register?error=terms")
+    redirect(back("error=terms"))
   }
 
   // Screened silently: a bot sees the normal "Application received" page,
@@ -64,6 +67,7 @@ export async function submitPartnerApplication(formData: FormData) {
     // No dedicated column: the acceptance is kept with the application itself.
     notes: [
       text(formData.get("notes")),
+      founding ? "Applied through the Founding Auction Partner offer." : undefined,
       `Accepted Terms and Privacy Policy (${TERMS_VERSION}) on ${new Date().toISOString()}`,
     ]
       .filter(Boolean)
@@ -72,7 +76,7 @@ export async function submitPartnerApplication(formData: FormData) {
 
   if (error) {
     console.error("[partner/register]", error.message)
-    redirect("/partner/register?error=failed")
+    redirect(back("error=failed"))
   }
 
   redirect("/partner/register?submitted=1")
