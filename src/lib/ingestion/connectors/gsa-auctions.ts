@@ -165,7 +165,7 @@ const EQUIPMENT_PHRASES =
 const AG_MAKES =
   /\b(john deere|kubota|case\s?ih|new holland|massey ferguson|fendt|claas|international harvester|allis[\s-]?chalmers|mccormick|deutz(?:-?fahr)?|same tractor|steiger|landini|valtra|kinze|great plains|vermeer|bush ?hog|land ?pride|krone|hesston|gleaner|agco)\b/i
 
-function isAgEquipment(text: string): boolean {
+export function isAgEquipment(text: string): boolean {
   // Pickup instructions routinely mention a "tractor trailer size truck",
   // which once let a printer lot through as farm equipment.
   const cleaned = text.replace(LOGISTICS_NOISE, " ")

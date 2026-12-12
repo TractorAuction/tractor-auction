@@ -7,6 +7,7 @@ import { HeroSearch } from "@/components/search/hero-search"
 import { ImpressionTracker } from "@/components/listing/impression-tracker"
 import { getHomepagePlacement } from "@/lib/listings/promotions"
 import { formatCurrency, formatDate } from "@/lib/format"
+import { GOVAUCTIONS_CREDIT } from "@/lib/listings/attribution"
 import {
   getActiveListingCount,
   getEndingSoon,
@@ -270,6 +271,13 @@ export default async function Home() {
                 </div>
               ))}
             </div>
+            <p className="text-xs text-muted-foreground">
+              {GOVAUCTIONS_CREDIT.text}{" "}
+              <a href={GOVAUCTIONS_CREDIT.url} target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground">
+                {GOVAUCTIONS_CREDIT.linkText}
+              </a>{" "}
+              ({GOVAUCTIONS_CREDIT.license}).
+            </p>
           </div>
         </section>
       )}

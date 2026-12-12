@@ -3,6 +3,7 @@ import type { Metadata } from "next"
 import Link from "next/link"
 
 import { formatCurrency, formatDate, formatLocation, formatNumber } from "@/lib/format"
+import { GOVAUCTIONS_CREDIT } from "@/lib/listings/attribution"
 import { createClient } from "@/lib/supabase/server"
 import { slugify } from "@/lib/seo/slug"
 
@@ -198,6 +199,13 @@ export default async function ResultsPage() {
         Final bids are the last price published by the originating auction company when
         the auction closed. A final bid is not always a completed sale (reserves may not
         be met). Buyer premiums, taxes and transport are not included.
+      </p>
+      <p className="-mt-6 text-xs text-muted-foreground">
+        {GOVAUCTIONS_CREDIT.text}{" "}
+        <a href={GOVAUCTIONS_CREDIT.url} target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground">
+          {GOVAUCTIONS_CREDIT.linkText}
+        </a>{" "}
+        ({GOVAUCTIONS_CREDIT.license}).
       </p>
     </div>
   )
