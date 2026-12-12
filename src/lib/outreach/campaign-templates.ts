@@ -34,6 +34,14 @@ function letter(lines: string[]): string {
   return ["Hi [First Name],", "", ...lines, "", SIGNATURE].join("\n")
 }
 
+/**
+ * The call to action: a line starting with "→ " becomes the link to the
+ * partner signup page in the sent email (see email-render.ts). The offer is
+ * free, so the emails point to signing up, not to replying or a call.
+ */
+export const CTA_PREFIX = "→ "
+const CTA = (label: string) => `${CTA_PREFIX}${label}`
+
 const OFFER_LIST = [
   "• FREE LEADS FOREVER",
   "• FREE auction listings",
@@ -64,7 +72,9 @@ export const CAMPAIGN_TEMPLATES: CampaignTemplate[] = [
       "",
       "I'd love for [Company Name] to claim one of those 25 spots.",
       "",
-      "Interested?",
+      "Ready to claim your free leads?",
+      "",
+      CTA("Click here to become a Founding Partner."),
     ]),
   },
   {
@@ -90,7 +100,9 @@ export const CAMPAIGN_TEMPLATES: CampaignTemplate[] = [
       "",
       "Don't let your competitors be the only ones benefiting from this new marketing channel.",
       "",
-      "Can we get you listed?",
+      "Getting listed is free and takes just a few minutes.",
+      "",
+      CTA("Click here to claim your Founding Partner spot."),
     ]),
   },
   {
@@ -119,7 +131,9 @@ export const CAMPAIGN_TEMPLATES: CampaignTemplate[] = [
       "",
       "You sell the tractors. We send you the buyers.",
       "",
-      'Simply reply "I\'m interested" and we\'ll take it from there!',
+      "Ready to start receiving free leads?",
+      "",
+      CTA("Click here to become a Founding Partner."),
     ]),
   },
   {
@@ -140,7 +154,9 @@ export const CAMPAIGN_TEMPLATES: CampaignTemplate[] = [
       "",
       "I believe the companies that join us early will be glad they did.",
       "",
-      "I'd welcome the opportunity to tell you more.",
+      "Claiming your spot is free and takes just a few minutes.",
+      "",
+      CTA("Click here to become a Founding Partner."),
     ]),
   },
   {
@@ -161,7 +177,9 @@ export const CAMPAIGN_TEMPLATES: CampaignTemplate[] = [
       "",
       "I'd love for [Company Name] to be one of the 25 companies that never has to pay us for a lead.",
       "",
-      "Interested? Just hit reply.",
+      "Ready to be one of the 25?",
+      "",
+      CTA("Click here to claim your FREE LEADS FOREVER."),
     ]),
   },
   // Approved by the client but not in the send order.
@@ -186,7 +204,9 @@ export const CAMPAIGN_TEMPLATES: CampaignTemplate[] = [
       "",
       "Plus, we'll give you three months of complimentary Featured Listings.",
       "",
-      "Can we reserve a spot for [Company Name]?",
+      "Want to reserve a spot for [Company Name]?",
+      "",
+      CTA("Click here to become a Founding Partner."),
     ]),
   },
   {
@@ -204,9 +224,11 @@ export const CAMPAIGN_TEMPLATES: CampaignTemplate[] = [
       "",
       "Our first 25 Founding Auction Partners will receive FREE LEADS FOREVER, along with three months of FREE Featured Listings.",
       "",
-      "We'll work with your team to make participation as simple as possible.",
+      "Signing up is free and takes just a few minutes.",
       "",
-      "Interested in getting your auctions in front of more buyers?",
+      "Ready to get your auctions in front of more buyers?",
+      "",
+      CTA("Click here to become a Founding Partner."),
     ]),
   },
   {
@@ -226,7 +248,11 @@ export const CAMPAIGN_TEMPLATES: CampaignTemplate[] = [
       "",
       "I'd hate for [Company Name] to miss the opportunity simply because my emails didn't reach the right person.",
       "",
-      "If someone else on your marketing or leadership team handles opportunities like this, I'd greatly appreciate an introduction.",
+      "If someone else on your marketing or leadership team handles opportunities like this, please forward this email to them.",
+      "",
+      "Ready to claim your spot?",
+      "",
+      CTA("Click here to become a Founding Partner."),
       "",
       "Thank you!",
     ]),

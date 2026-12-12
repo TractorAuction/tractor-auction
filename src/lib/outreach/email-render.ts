@@ -16,14 +16,37 @@ function escapeHtml(value: string): string {
 }
 
 const BULLET = /^\s*[•\-*]\s+/
+/** "→ Click here to become a Founding Partner." links to the partner signup page. */
+const CTA_LINE = /^\s*→\s+(.+)$/
+
+function hasCta(text: string): boolean {
+  return text.split("\n").some((line) => CTA_LINE.test(line))
+}
+
+/** Plain-text version: the URL goes after the label, since nothing is clickable. */
+function ctaText(text: string, url: string): string {
+  return text
+    .split("\n")
+    .map((line) => {
+      const match = line.match(CTA_LINE)
+      return match ? `${match[1].replace(/\.$/, "")}: ${url}` : line
+    })
+    .join("\n")
+}
+
+function ctaHtml(label: string, url: string): string {
+  return `<p style="margin:0 0 16px"><a href="${url}" style="color:#4a6741;font-weight:700;text-decoration:underline">${escapeHtml(label)}</a></p>`
+}
 
 /** Blank-line separated paragraphs; a paragraph of "• " lines becomes a list. */
-function bodyHtml(text: string): string {
+function bodyHtml(text: string, ctaUrl: string): string {
   return text
     .trim()
     .split(/\n\s*\n/)
     .map((block) => {
       const lines = block.split("\n")
+      const cta = lines.length === 1 ? lines[0].match(CTA_LINE) : null
+      if (cta) return ctaHtml(cta[1], ctaUrl)
       if (lines.every((line) => BULLET.test(line))) {
         const items = lines
           .map((line) => `<li style="margin:0 0 4px">${escapeHtml(line.replace(BULLET, ""))}</li>`)
@@ -77,9 +100,13 @@ export function renderOutreachEmail(
     ? `You're getting this because ${options.companyName} runs public equipment auctions.`
     : "You're getting this because your company runs public equipment auctions."
 
+  // The partner link goes under the signature only when the body has no call to action of its own.
+  const bodyHasCta = hasCta(body)
+  const showPartnerLine = options.campaign && !bodyHasCta
+
   const text = [
-    body.trim(),
-    options.campaign ? `\nBecome a Founding Partner: ${partnerUrl}` : undefined,
+    ctaText(body.trim(), partnerUrl),
+    showPartnerLine ? `\nBecome a Founding Partner: ${partnerUrl}` : undefined,
     "",
     "--",
     why,
@@ -93,7 +120,7 @@ export function renderOutreachEmail(
   const preheader = options.campaign
     ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;font-size:1px;line-height:1px">${CAMPAIGN_PREHEADER}${"&nbsp;&zwnj;".repeat(40)}</div>`
     : ""
-  const partnerLine = options.campaign
+  const partnerLine = showPartnerLine
     ? `<p style="margin:0 0 16px;font-size:15px"><a href="${partnerUrl}" style="color:#4a6741;font-weight:600;text-decoration:none">Become a Founding Partner &rarr; ${escapeHtml(partnerLabel)}</a></p>`
     : ""
 
@@ -108,7 +135,7 @@ ${preheader}
 </tr></table>
 </td></tr>
 <tr><td style="padding:28px 24px 12px;color:#1a1d1e;font-size:16px;line-height:24px">
-${linkSignature(bodyHtml(body))}
+${linkSignature(bodyHtml(body, partnerUrl))}
 ${partnerLine}
 </td></tr>
 <tr><td style="padding:16px 24px 24px;border-top:1px solid #e5e7eb;color:#6b7280;font-size:12px;line-height:18px">
