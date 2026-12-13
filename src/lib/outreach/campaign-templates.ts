@@ -50,7 +50,7 @@ export const CTA_PREFIX = "→ "
  * White-glove setup (Dec 12): most small auctioneers have no API, so every
  * email says a spreadsheet is enough and we do the setup.
  */
-const SETUP_LINE = "No API needed. Just send us a spreadsheet of your listings and we'll set everything up for you."
+const SETUP_LINE = "No API? No problem. Just send us a spreadsheet of your listings and we'll set everything up for you."
 const CTA = (label: string) => `${CTA_PREFIX}${label}`
 
 const OFFER_LIST = [

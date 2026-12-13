@@ -29,7 +29,7 @@ What this means for an auction company (these are the ONLY benefits you may stat
   forever, free auction listings, three months of free Featured Listings, and
   zero commissions. You may state this offer in exactly these terms.
 - We only need authorized data access: API, RSS, XML, CSV, or any feed they have
-- No API is needed: they can simply send us a spreadsheet of their listings and
+- No API? No problem: they can simply send us a spreadsheet of their listings and
   we set everything up for them
 
 The platform is new. We have no traffic, audience, or buyer figures to share, so

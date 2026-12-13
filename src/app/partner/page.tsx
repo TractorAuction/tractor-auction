@@ -50,7 +50,7 @@ const benefits = [
     icon: BarChart3,
     title: "Traffic reporting",
     description:
-      "See how many buyers we sent you, which equipment categories perform, and what your listings are worth to us.",
+      "See how many buyers we sent you, which equipment categories perform, and which of your listings buyers click on most.",
   },
 ]
 
@@ -62,7 +62,7 @@ const steps = [
   {
     title: "Connect your listings",
     description:
-      "No API needed. Send us a spreadsheet and we will set everything up for you. Already have an API, RSS or XML feed, or a shared sheet? We will work from it.",
+      "No API? No problem. Send us a spreadsheet and we will set everything up for you. Already have an API, RSS or XML feed, or a shared sheet? We will work from it.",
   },
   {
     title: "Go live",
@@ -140,7 +140,7 @@ export default async function PartnerLandingPage() {
                 Claim your Founding Partner spot <ArrowRight className="size-4" />
               </Button>
               <p className="text-sm text-white/70">
-                Free to join. The application takes about 2 minutes. No API needed: send us a
+                Free to join. The application takes about 2 minutes. No API? No problem. Send us a
                 spreadsheet of your listings and we&apos;ll set everything up for you.
               </p>
             </>
