@@ -410,6 +410,8 @@ export async function getRecentResults(limit = 4): Promise<AuctionResult[]> {
     .from("auction_results")
     .select("id, make, model, year, sold_price, sold_date, auction_company")
     .not("sold_price", "is", null)
+    .not("make", "is", null)
+    .neq("make", "")
     .order("sold_date", { ascending: false, nullsFirst: false })
     .limit(limit)
 

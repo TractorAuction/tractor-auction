@@ -11,7 +11,9 @@ const BATCH = 500
  * ag auctions), so an expired listing's final current_bid is archived as the
  * best publicly available estimate — same fallback the /results page already
  * uses when auction_results is empty. A listing with no price at all is
- * skipped; there is nothing useful to show.
+ * skipped; there is nothing useful to show. So is one with no make: on GSA
+ * those are mostly semis, generators and mixed lots ("Sofas with Planter"),
+ * and a price with no make is no use as a comparable.
  *
  * Re-archiving keeps a row in sync: a listing whose price changes before this
  * next runs (current_bid corrected by a late feed update) is updated, not
@@ -45,6 +47,7 @@ export async function archiveEndedListings(): Promise<{ archived: number }> {
       .map((row) => {
         const price = row.sold_price ?? row.current_bid
         if (price === null || price === undefined) return null
+        if (!row.make) return null
 
         return {
           listing_id: row.id as string,

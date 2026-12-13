@@ -51,6 +51,10 @@ async function getResults(): Promise<Result[]> {
   const { data: archived } = await supabase
     .from("auction_results")
     .select("*")
+    // Rows with no make (older GSA lots: semis, generators, mixed lots) are
+    // kept in the table but not shown: they read as "1992" or "Equipment".
+    .not("make", "is", null)
+    .neq("make", "")
     .order("sold_date", { ascending: false, nullsFirst: false })
     .limit(60)
 
