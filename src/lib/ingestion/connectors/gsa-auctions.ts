@@ -77,7 +77,7 @@ export const gsaAuctionsConnector: Connector = {
       const itemName = str(lot.itemName)
       const description = stripHtml(str(lot.lotInfo))
 
-      if (!isAgEquipment([itemName, description].filter(Boolean).join(" "))) {
+      if (!isAgEquipment([itemName, description].filter(Boolean).join(" ")) || isNonFarmLot(itemName ?? "")) {
         skippedIrrelevant += 1
         continue
       }
@@ -170,6 +170,29 @@ export function isAgEquipment(text: string): boolean {
   // which once let a printer lot through as farm equipment.
   const cleaned = text.replace(LOGISTICS_NOISE, " ")
   return EQUIPMENT_PHRASES.test(cleaned) || AG_MAKES.test(cleaned)
+}
+
+// Road trucks GSA titles as "tractor" or under a farm make: "Freightliner M916A3
+// Truck Tractor", "International Harvester truck", Ford LT9000 semis.
+const ROAD_TRUCK =
+  /\b(truck tractor|semi|day cab|freightliner|kenworth|peterbilt|mack|western star|sterling|ford\s+(?:l|lt|ft|ln|lnt)\d{3,4}|international(?: harvester)?\s+4\d{3})\b/i
+const TRUCK = /\btrucks?\b/i
+// Not a farm machine even when a farm make is named ("Generator Set with John
+// Deere Engine", "John Deere Motor Grader").
+const NOT_FARM_MACHINE =
+  /\b(generators?|generator set|engines?|cylinders?|parts|tires?|manuals?|motor grader|graders?|dozer|wheel loader|pump)\b/i
+
+/**
+ * True for a GSA lot that passed isAgEquipment but isn't a farm machine: road
+ * trucks, generators, engines, graders. A lot named as a tractor is kept even
+ * when it lists a bucket or a loader ("6410 Tractor with Grapple Loader and
+ * Bucket"); only a truck tractor is dropped. Checked on the lot title only:
+ * descriptions mention trucks in pickup instructions.
+ */
+export function isNonFarmLot(title: string): boolean {
+  if (ROAD_TRUCK.test(title)) return true
+  if (/\btractors?\b/i.test(title)) return false
+  return TRUCK.test(title) || NOT_FARM_MACHINE.test(title)
 }
 
 /**
