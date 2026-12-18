@@ -4,6 +4,7 @@ import Link from "next/link"
 
 import { formatCurrency, formatDate, formatLocation, formatNumber } from "@/lib/format"
 import { GOVAUCTIONS_CREDIT } from "@/lib/listings/attribution"
+import { getSearchFacets } from "@/lib/listings/search-index"
 import { createClient } from "@/lib/supabase/server"
 import { slugify } from "@/lib/seo/slug"
 
@@ -107,7 +108,10 @@ async function getResults(): Promise<Result[]> {
 }
 
 export default async function ResultsPage() {
-  const results = await getResults()
+  const [results, facets] = await Promise.all([getResults(), getSearchFacets()])
+  // Brand pages exist only for makes with live auctions; past sales include
+  // makes with none right now (Ford, Case IH...), whose links would 404.
+  const liveBrands = new Set(facets.makes.map((make) => slugify(make)))
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-6 py-10">
@@ -162,7 +166,7 @@ export default async function ResultsPage() {
                         <Tractor className="size-4" strokeWidth={1.25} />
                       </span>
                       <div className="flex flex-col">
-                        {result.make ? (
+                        {result.make && liveBrands.has(slugify(result.make)) ? (
                           <Link
                             href={`/brand/${slugify(result.make)}`}
                             className="font-medium text-foreground hover:text-primary hover:underline"
